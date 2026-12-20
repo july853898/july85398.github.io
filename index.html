@@ -106,6 +106,32 @@
     </button>
   </section>
 
+  <!-- 每日完成行事曆 -->
+  <section class="glass-card rounded-2xl p-4 mb-6">
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="text-sm font-bold text-white">📅 每日完成行事曆</h3>
+      <div class="flex items-center gap-1.5">
+        <button onclick="shiftCalendarMonth(-1)" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs text-slate-200 btn-press">‹</button>
+        <span id="calendar-month-label" class="text-xs font-semibold text-slate-200 min-w-[78px] text-center"></span>
+        <button onclick="shiftCalendarMonth(1)" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs text-slate-200 btn-press">›</button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-7 gap-1 text-center text-[11px] text-slate-400 mb-1.5">
+      <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
+    </div>
+    <div id="calendar-grid" class="grid grid-cols-7 gap-1.5 mb-3"></div>
+
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400 mb-3">
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-emerald-500/40 border border-emerald-400 inline-block"></i>全達標(3/3)</span>
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-sky-500/30 border border-sky-400 inline-block"></i>有完成/門檻</span>
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-rose-500/30 border border-rose-400 inline-block"></i>掛零/罰款</span>
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-amber-300 inline-block"></i>已結算</span>
+    </div>
+
+    <div id="calendar-detail" class="p-3 rounded-xl bg-slate-900/80 border border-slate-700/70 text-xs text-slate-200"></div>
+  </section>
+
   <section class="glass-card rounded-2xl p-4 mb-6">
     <div class="flex items-center justify-between mb-3">
       <h3 class="text-sm font-bold text-white">🎁 快樂小金庫兌換區</h3>
@@ -190,14 +216,41 @@
 
     let cloudSaveFn = null;
     let hasCloudSynced = false;
+    let selectedCalendarDate = getTodayStr();
+    let calendarViewYear = new Date().getFullYear();
+    let calendarViewMonth = new Date().getMonth(); // 0-11
+
     let appState = {
       points: 0, penalty: 0, passes: 2,
       weekKey: getWeekKey(), lastDate: getTodayStr(),
       settledToday: false,
       todayStatus: { exercise: "none", meditate: "none", read: "none" },
+      history: {},
       customRewards: [],
       logs: []
     };
+
+    function syncTodayIntoHistory(state) {
+      const dateKey = state.lastDate || getTodayStr();
+      const prevEntry = state.history?.[dateKey] || {};
+      const status = {
+        exercise: state.todayStatus?.exercise ?? "none",
+        meditate: state.todayStatus?.meditate ?? "none",
+        read: state.todayStatus?.read ?? "none"
+      };
+      const fullCount = Object.values(status).filter(v => v === "full").length;
+      const doneCount = Object.values(status).filter(v => v === "full" || v === "min").length;
+
+      state.history[dateKey] = {
+        ...prevEntry,
+        status,
+        fullCount,
+        doneCount,
+        settled: Boolean(state.settledToday),
+        penaltyAdded: prevEntry.penaltyAdded ?? 0,
+        passUsed: prevEntry.passUsed ?? false
+      };
+    }
 
     function normalizeState(raw) {
       const today = getTodayStr();
@@ -214,9 +267,12 @@
           meditate: raw?.todayStatus?.meditate ?? "none",
           read: raw?.todayStatus?.read ?? "none"
         },
+        history: (raw?.history && typeof raw.history === "object") ? { ...raw.history } : {},
         customRewards: Array.isArray(raw?.customRewards) ? raw.customRewards : [],
         logs: Array.isArray(raw?.logs) ? raw.logs : []
       };
+
+      syncTodayIntoHistory(merged);
 
       if (merged.weekKey !== currentWeek) {
         merged.weekKey = currentWeek;
@@ -226,6 +282,7 @@
         merged.lastDate = today;
         merged.settledToday = false;
         merged.todayStatus = { exercise: "none", meditate: "none", read: "none" };
+        syncTodayIntoHistory(merged);
       }
       return merged;
     }
@@ -271,6 +328,121 @@
       if (!isViewerMode && typeof cloudSaveFn === "function") {
         cloudSaveFn(appState);
       }
+    }
+
+    function shiftCalendarMonth(delta) {
+      const d = new Date(calendarViewYear, calendarViewMonth + delta, 1);
+      calendarViewYear = d.getFullYear();
+      calendarViewMonth = d.getMonth();
+      renderCalendar();
+    }
+
+    function selectCalendarDate(dateStr) {
+      selectedCalendarDate = dateStr;
+      renderCalendar();
+    }
+
+    function formatStatusLabel(status) {
+      if (status === "full") return "✅ 完整達標";
+      if (status === "min") return "🛡️ 最低門檻";
+      return "— 未完成";
+    }
+
+    function renderCalendar() {
+      const label = document.getElementById("calendar-month-label");
+      const grid = document.getElementById("calendar-grid");
+      const detail = document.getElementById("calendar-detail");
+
+      label.textContent = `${calendarViewYear} 年 ${calendarViewMonth + 1} 月`;
+
+      const firstDayWeek = new Date(calendarViewYear, calendarViewMonth, 1).getDay();
+      const daysInMonth = new Date(calendarViewYear, calendarViewMonth + 1, 0).getDate();
+      const todayStr = getTodayStr();
+
+      const cells = [];
+      for (let i = 0; i < firstDayWeek; i++) {
+        cells.push(`<div class="h-10 rounded-lg bg-slate-900/30"></div>`);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateStr = `${calendarViewYear}-${String(calendarViewMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        const entry = dateStr === todayStr
+          ? {
+              status: appState.todayStatus,
+              fullCount: Object.values(appState.todayStatus).filter(v => v === "full").length,
+              doneCount: Object.values(appState.todayStatus).filter(v => v === "full" || v === "min").length,
+              settled: appState.settledToday,
+              penaltyAdded: appState.history?.[dateStr]?.penaltyAdded ?? 0,
+              passUsed: appState.history?.[dateStr]?.passUsed ?? false
+            }
+          : appState.history?.[dateStr];
+
+        let toneClass = "bg-slate-800/70 border-slate-700/60 text-slate-300";
+        let subText = "";
+
+        if (entry) {
+          if (entry.fullCount === 3) {
+            toneClass = "bg-emerald-500/25 border-emerald-400/70 text-emerald-200";
+            subText = "3/3";
+          } else if (entry.doneCount > 0) {
+            toneClass = "bg-sky-500/20 border-sky-400/60 text-sky-200";
+            subText = `${entry.doneCount}/3`;
+          } else if (entry.settled || entry.penaltyAdded > 0 || entry.passUsed) {
+            toneClass = "bg-rose-500/20 border-rose-400/60 text-rose-200";
+            subText = entry.passUsed ? "金牌" : "0/3";
+          }
+        }
+
+        const isSelected = dateStr === selectedCalendarDate;
+        const isToday = dateStr === todayStr;
+        const ringClass = isSelected ? "ring-2 ring-indigo-400" : (isToday ? "ring-1 ring-amber-300/70" : "");
+
+        cells.push(`
+          <button onclick="selectCalendarDate('${dateStr}')"
+            class="relative h-10 rounded-lg border flex flex-col items-center justify-center leading-tight btn-press ${toneClass} ${ringClass}">
+            <span class="text-xs font-bold">${day}</span>
+            ${subText ? `<span class="text-[9px] opacity-90">${subText}</span>` : ""}
+            ${entry?.settled ? `<span class="w-1.5 h-1.5 rounded-full bg-amber-300 absolute top-1 right-1"></span>` : ""}
+          </button>
+        `);
+      }
+
+      grid.innerHTML = cells.join("");
+
+      const selectedEntry = selectedCalendarDate === todayStr
+        ? {
+            status: appState.todayStatus,
+            fullCount: Object.values(appState.todayStatus).filter(v => v === "full").length,
+            doneCount: Object.values(appState.todayStatus).filter(v => v === "full" || v === "min").length,
+            settled: appState.settledToday,
+            penaltyAdded: appState.history?.[selectedCalendarDate]?.penaltyAdded ?? 0,
+            passUsed: appState.history?.[selectedCalendarDate]?.passUsed ?? false
+          }
+        : appState.history?.[selectedCalendarDate];
+
+      if (!selectedEntry) {
+        detail.innerHTML = `<div class="text-slate-400"><b>${selectedCalendarDate}</b>：尚無打卡或結算紀錄。</div>`;
+        return;
+      }
+
+      const st = selectedEntry.status || {};
+      const extraBadges = [];
+      if (selectedEntry.settled) extraBadges.push("已結算");
+      if (selectedEntry.passUsed) extraBadges.push("使用免死金牌");
+      if (selectedEntry.penaltyAdded > 0) extraBadges.push(`罰款 NT$ ${selectedEntry.penaltyAdded}`);
+
+      detail.innerHTML = `
+        <div class="flex items-center justify-between mb-2">
+          <span class="font-bold text-white">${selectedCalendarDate} 明細</span>
+          <span class="text-[11px] text-emerald-300 font-semibold">達標 ${selectedEntry.fullCount ?? 0} 點（完成 ${selectedEntry.doneCount ?? 0}/3）</span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5 text-[11px] mb-1.5">
+          <div class="p-1.5 rounded bg-slate-800/90">🏃‍♂️ ${formatStatusLabel(st.exercise)}</div>
+          <div class="p-1.5 rounded bg-slate-800/90">🧘‍♂️ ${formatStatusLabel(st.meditate)}</div>
+          <div class="p-1.5 rounded bg-slate-800/90">📖 ${formatStatusLabel(st.read)}</div>
+        </div>
+        ${extraBadges.length ? `<div class="text-[11px] text-amber-300">狀態：${extraBadges.join("・")}</div>` : ""}
+      `;
     }
 
     function renderRewards() {
@@ -390,6 +562,7 @@
       });
 
       document.getElementById("daily-progress-text").textContent = `完成 ${doneCount} / 3`;
+      renderCalendar();
       renderRewards();
 
       const logsList = document.getElementById("logs-list");
@@ -516,15 +689,29 @@
 
     function settleToday() {
       if (isViewerMode || appState.settledToday) return alert("今天已經結算過囉！");
+      const todayKey = getTodayStr();
       const anyDone = Object.values(appState.todayStatus).some(s => s === "full" || s === "min");
+      appState.history[todayKey] = appState.history[todayKey] || {};
+
       if (anyDone) {
         appState.settledToday = true;
+        appState.history[todayKey].settled = true;
+        appState.history[todayKey].penaltyAdded = 0;
+        appState.history[todayKey].passUsed = false;
         addLog("睡前結算成功：今日有完成任務，安全過關！✨");
       } else if (appState.passes > 0 && confirm(`今天掛零！要消耗 1 張免死金牌（剩 ${appState.passes} 張）抵銷 NT$ 100 紅包嗎？`)) {
-        appState.passes -= 1; appState.settledToday = true;
+        appState.passes -= 1;
+        appState.settledToday = true;
+        appState.history[todayKey].settled = true;
+        appState.history[todayKey].passUsed = true;
+        appState.history[todayKey].penaltyAdded = 0;
         addLog(`消耗 1 張免死金牌抵銷懲罰（剩 ${appState.passes} 張）🏅`);
       } else {
-        appState.penalty += 100; appState.settledToday = true;
+        appState.penalty += 100;
+        appState.settledToday = true;
+        appState.history[todayKey].settled = true;
+        appState.history[todayKey].penaltyAdded = 100;
+        appState.history[todayKey].passUsed = false;
         addLog("今日掛零，累計懲罰紅包 +NT$ 100 💸");
       }
       persistState();
@@ -558,7 +745,6 @@
       }
     }
 
-    // 啟動時先載入本機備援並渲染，不依賴逾時猜測
     loadLocalBackup();
     renderUI();
   </script>
