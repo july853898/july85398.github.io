@@ -412,4 +412,455 @@
           `;
         }).join("");
 
-        document.getElementById("daily-progress-text").textContent
+        document.getElementById("daily-progress-text").textContent = `完成 ${doneCount} / 3`;
+      } catch (e) {}
+    }
+
+    function renderCalendar() {
+      try {
+        const label = document.getElementById("calendar-month-label");
+        const grid = document.getElementById("calendar-grid");
+        const detail = document.getElementById("calendar-detail");
+        if (!label || !grid || !detail) return;
+
+        label.textContent = `${calendarViewYear} 年 ${calendarViewMonth + 1} 月`;
+        const firstDayWeek = new Date(calendarViewYear, calendarViewMonth, 1).getDay();
+        const daysInMonth = new Date(calendarViewYear, calendarViewMonth + 1, 0).getDate();
+        const todayStr = getTodayStr();
+        const history = appState.history || {};
+
+        const cells = [];
+        for (let i = 0; i < firstDayWeek; i++) {
+          cells.push(`<div class="h-10 rounded-lg bg-slate-900/30"></div>`);
+        }
+
+        for (let day = 1; day <= daysInMonth; day++) {
+          const dateStr = `${calendarViewYear}-${String(calendarViewMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+          const entry = dateStr === todayStr
+            ? {
+                status: appState.todayStatus,
+                fullCount: Object.values(appState.todayStatus).filter(v => v === "full").length,
+                doneCount: Object.values(appState.todayStatus).filter(v => v === "full" || v === "min").length,
+                settled: appState.settledToday,
+                penaltyAdded: history[dateStr]?.penaltyAdded ?? 0,
+                passUsed: history[dateStr]?.passUsed ?? false
+              }
+            : history[dateStr];
+
+          let toneClass = "bg-slate-800/70 border-slate-700/60 text-slate-300";
+          let subText = "";
+          if (entry) {
+            if (entry.fullCount === 3) {
+              toneClass = "bg-emerald-500/25 border-emerald-400/70 text-emerald-200";
+              subText = "3/3";
+            } else if (entry.doneCount > 0) {
+              toneClass = "bg-sky-500/20 border-sky-400/60 text-sky-200";
+              subText = `${entry.doneCount}/3`;
+            } else if (entry.settled || entry.penaltyAdded > 0 || entry.passUsed) {
+              toneClass = "bg-rose-500/20 border-rose-400/60 text-rose-200";
+              subText = entry.passUsed ? "金牌" : "0/3";
+            }
+          }
+
+          const ringClass = dateStr === selectedCalendarDate ? "ring-2 ring-indigo-400" : (dateStr === todayStr ? "ring-1 ring-amber-300/70" : "");
+          cells.push(`
+            <button type="button" data-cal-date="${dateStr}"
+              class="relative h-10 rounded-lg border flex flex-col items-center justify-center leading-tight btn-press ${toneClass} ${ringClass}">
+              <span class="text-xs font-bold">${day}</span>
+              ${subText ? `<span class="text-[9px] opacity-90">${subText}</span>` : ""}
+              ${entry?.settled ? `<span class="w-1.5 h-1.5 rounded-full bg-amber-300 absolute top-1 right-1"></span>` : ""}
+            </button>
+          `);
+        }
+        grid.innerHTML = cells.join("");
+
+        const selectedEntry = selectedCalendarDate === todayStr
+          ? {
+              status: appState.todayStatus,
+              fullCount: Object.values(appState.todayStatus).filter(v => v === "full").length,
+              doneCount: Object.values(appState.todayStatus).filter(v => v === "full" || v === "min").length,
+              settled: appState.settledToday,
+              penaltyAdded: history[selectedCalendarDate]?.penaltyAdded ?? 0,
+              passUsed: history[selectedCalendarDate]?.passUsed ?? false
+            }
+          : history[selectedCalendarDate];
+
+        if (!selectedEntry) {
+          detail.innerHTML = `<div class="text-slate-400"><b>${escapeHtml(selectedCalendarDate)}</b>：尚無打卡或結算紀錄。</div>`;
+          return;
+        }
+
+        const st = selectedEntry.status || {};
+        const badges = [];
+        if (selectedEntry.settled) badges.push("已結算");
+        if (selectedEntry.passUsed) badges.push("使用免死金牌");
+        if (selectedEntry.penaltyAdded > 0) badges.push(`罰款 NT$ ${selectedEntry.penaltyAdded}`);
+
+        detail.innerHTML = `
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-bold text-white">${escapeHtml(selectedCalendarDate)} 明細</span>
+            <span class="text-[11px] text-emerald-300 font-semibold">達標 ${selectedEntry.fullCount ?? 0} 點（完成 ${selectedEntry.doneCount ?? 0}/3）</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 text-[11px] mb-1.5">
+            <div class="p-1.5 rounded bg-slate-800/90">🏃‍♂️ ${formatStatusLabel(st.exercise)}</div>
+            <div class="p-1.5 rounded bg-slate-800/90">🧘‍♂️ ${formatStatusLabel(st.meditate)}</div>
+            <div class="p-1.5 rounded bg-slate-800/90">📖 ${formatStatusLabel(st.read)}</div>
+          </div>
+          ${badges.length ? `<div class="text-[11px] text-amber-300">狀態：${badges.join("・")}</div>` : ""}
+        `;
+      } catch (e) {}
+    }
+
+    function renderRewards() {
+      try {
+        const container = document.getElementById("rewards-container");
+        if (!container) return;
+        const custom = Array.isArray(appState.customRewards) ? appState.customRewards : [];
+        const allRewards = [
+          ...DEFAULT_REWARDS,
+          ...custom.map(r => ({
+            ...r,
+            actionLabel: "兌換",
+            badgeClass: "bg-indigo-500/20 text-indigo-200 border-indigo-400/40",
+            isDefault: false
+          }))
+        ];
+
+        container.innerHTML = allRewards.map(r => {
+          const noteText = r.note ? `${escapeHtml(r.note)}（需 ${r.cost} 點）` : `自訂獎勵（需 ${r.cost} 點）`;
+          const canAfford = appState.points >= Number(r.cost || 0);
+          const actionButtons = !isViewerMode ? `
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-action="redeem" data-cost="${Number(r.cost)}" data-name="${escapeHtml(r.name)}"
+                class="px-3 py-1.5 rounded-lg border text-xs font-bold btn-press ${canAfford ? r.badgeClass : 'bg-slate-700/60 text-slate-400 border-slate-600'}">
+                ${r.actionLabel}
+              </button>
+              ${!r.isDefault ? `
+                <button type="button" data-action="delete-reward" data-id="${escapeHtml(r.id)}" title="刪除自訂獎勵"
+                  class="px-2 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30 text-xs btn-press">
+                  ✕
+                </button>
+              ` : ""}
+            </div>
+          ` : "";
+
+          return `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-800/80 border border-slate-700/60">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-slate-100 truncate">${escapeHtml(r.icon || "🎁")} ${escapeHtml(r.name)}</div>
+                <div class="text-[11px] text-slate-400 truncate">${noteText}</div>
+              </div>
+              ${actionButtons}
+            </div>
+          `;
+        }).join("");
+      } catch (e) {}
+    }
+
+    function renderUI() {
+      document.getElementById("today-date").textContent = `日期：${getTodayStr()}｜每日 45 分鐘自律計畫`;
+      document.getElementById("stat-points").textContent = appState.points;
+      document.getElementById("stat-fund").textContent = appState.points * 50;
+      document.getElementById("stat-pass-count").textContent = appState.passes;
+      document.getElementById("stat-passes").textContent = appState.passes > 0 ? "🏅".repeat(appState.passes) : "0 張";
+      document.getElementById("stat-penalty").textContent = appState.penalty;
+
+      const roleBtn = document.getElementById("role-toggle-btn");
+      const viewerBanner = document.getElementById("viewer-banner");
+      if (isPartnerUrlLocked) {
+        roleBtn.textContent = "🔒 唯讀連結";
+        roleBtn.disabled = true;
+        roleBtn.className = "text-xs font-medium px-3 py-1.5 rounded-xl bg-slate-700/60 text-slate-300 border border-slate-600 cursor-default";
+        viewerBanner.innerHTML = "👀 已透過專屬連結自動開啟<b>伴侶旁觀模式</b>（唯讀同步，無法誤按修改）";
+        viewerBanner.classList.remove("hidden");
+        document.querySelectorAll(".owner-only").forEach(el => el.classList.add("hidden"));
+      } else if (isViewerMode) {
+        roleBtn.textContent = "👀 伴侶旁觀中";
+        roleBtn.disabled = false;
+        roleBtn.className = "text-xs font-medium px-3 py-1.5 rounded-xl bg-sky-500/25 text-sky-200 border border-sky-400/40 btn-press";
+        viewerBanner.innerHTML = "👀 目前為<b>伴侶旁觀模式</b>（唯讀同步，無法誤按修改）";
+        viewerBanner.classList.remove("hidden");
+        document.querySelectorAll(".owner-only").forEach(el => el.classList.add("hidden"));
+      } else {
+        roleBtn.textContent = "✍️ 本人模式";
+        roleBtn.disabled = false;
+        roleBtn.className = "text-xs font-medium px-3 py-1.5 rounded-xl bg-indigo-600/30 text-indigo-200 border border-indigo-500/40 btn-press";
+        viewerBanner.classList.add("hidden");
+        document.querySelectorAll(".owner-only").forEach(el => el.classList.remove("hidden"));
+      }
+
+      if (isViewerMode) document.getElementById("reward-form").classList.add("hidden");
+      document.getElementById("settled-badge").classList.toggle("hidden", !appState.settledToday);
+
+      renderHabits();
+      renderCalendar();
+      renderRewards();
+
+      const logsList = document.getElementById("logs-list");
+      logsList.innerHTML = appState.logs.length
+        ? appState.logs.map(l => `<li class="border-b border-slate-800 pb-1">${escapeHtml(l)}</li>`).join("")
+        : `<li class="text-slate-500">尚無紀錄，完成第一項任務開始累積吧！</li>`;
+    }
+
+    // 計時器
+    let timerInterval = null, remainingSec = 0, activeHabitId = null, isPaused = false;
+    function startHabitTimer(id) {
+      if (isViewerMode) return;
+      const meta = HABITS_META.find(x => x.id === id);
+      if (!meta) return;
+      activeHabitId = id; remainingSec = meta.minutes * 60; isPaused = false;
+      document.getElementById("timer-title").textContent = `${meta.icon} ${meta.title}（${meta.minutes} 分鐘）`;
+      document.getElementById("timer-pause-btn").textContent = "暫停";
+      document.getElementById("timer-panel").classList.remove("hidden");
+      document.getElementById("timer-display").textContent = `${String(meta.minutes).padStart(2, "0")}:00`;
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        if (!isPaused) {
+          remainingSec--;
+          document.getElementById("timer-display").textContent =
+            `${String(Math.floor(remainingSec / 60)).padStart(2, "0")}:${String(remainingSec % 60).padStart(2, "0")}`;
+          if (remainingSec <= 0) {
+            clearInterval(timerInterval);
+            document.getElementById("timer-panel").classList.add("hidden");
+            if (appState.todayStatus[activeHabitId] !== "full") markHabit(activeHabitId, "full");
+            alert(`🎉 恭喜完成「${meta.title}」！已自動加上 1 點積分！`);
+          }
+        }
+      }, 1000);
+    }
+
+    function markHabit(id, targetStatus) {
+      if (isViewerMode) return;
+      const meta = HABITS_META.find(x => x.id === id);
+      if (!meta) return;
+      const prev = appState.todayStatus[id] || "none";
+      if (prev === targetStatus) {
+        if (prev === "full") appState.points = Math.max(0, appState.points - 1);
+        appState.todayStatus[id] = "none";
+        addLog(`取消「${meta.title}」標記`);
+      } else {
+        if (prev === "full") appState.points = Math.max(0, appState.points - 1);
+        if (targetStatus === "full") {
+          appState.points += 1;
+          addLog(`完成「${meta.title} ${meta.minutes}分鐘」獲得 1 點 🎉`);
+        } else {
+          addLog(`完成「${meta.title}」最低門檻（${meta.minNote}），免罰過關 🛡️`);
+        }
+        appState.todayStatus[id] = targetStatus;
+      }
+      persistState();
+    }
+
+    // 事件綁定
+    document.getElementById("role-toggle-btn").addEventListener("click", () => {
+      if (isPartnerUrlLocked) return;
+      isViewerMode = !isViewerMode;
+      localStorage.setItem("habit_viewer_mode", String(isViewerMode));
+      renderUI();
+    });
+
+    document.getElementById("habits-container").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn || isViewerMode) return;
+      const habitId = btn.dataset.habit;
+      if (btn.dataset.action === "timer") startHabitTimer(habitId);
+      if (btn.dataset.action === "mark") markHabit(habitId, btn.dataset.status);
+    });
+
+    document.getElementById("timer-pause-btn").addEventListener("click", () => {
+      isPaused = !isPaused;
+      document.getElementById("timer-pause-btn").textContent = isPaused ? "繼續" : "暫停";
+    });
+    document.getElementById("timer-finish-btn").addEventListener("click", () => {
+      clearInterval(timerInterval);
+      document.getElementById("timer-panel").classList.add("hidden");
+      if (activeHabitId && appState.todayStatus[activeHabitId] !== "full") markHabit(activeHabitId, "full");
+    });
+    document.getElementById("timer-cancel-btn").addEventListener("click", () => {
+      clearInterval(timerInterval);
+      document.getElementById("timer-panel").classList.add("hidden");
+    });
+
+    document.getElementById("cal-prev-btn").addEventListener("click", () => {
+      const d = new Date(calendarViewYear, calendarViewMonth - 1, 1);
+      calendarViewYear = d.getFullYear(); calendarViewMonth = d.getMonth();
+      renderCalendar();
+    });
+    document.getElementById("cal-next-btn").addEventListener("click", () => {
+      const d = new Date(calendarViewYear, calendarViewMonth + 1, 1);
+      calendarViewYear = d.getFullYear(); calendarViewMonth = d.getMonth();
+      renderCalendar();
+    });
+    document.getElementById("calendar-grid").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-cal-date]");
+      if (!btn) return;
+      selectedCalendarDate = btn.dataset.calDate;
+      renderCalendar();
+    });
+
+    document.getElementById("toggle-reward-form-btn").addEventListener("click", () => {
+      if (isViewerMode) return;
+      const form = document.getElementById("reward-form");
+      form.classList.toggle("hidden");
+      if (!form.classList.contains("hidden")) {
+        renderEmojiPicker();
+        document.getElementById("reward-name").focus();
+      }
+    });
+    document.getElementById("cancel-reward-btn").addEventListener("click", () => {
+      document.getElementById("reward-form").classList.add("hidden");
+    });
+    document.getElementById("emoji-picker-grid").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-emoji-idx]");
+      if (!btn) return;
+      const idx = Number(btn.dataset.emojiIdx);
+      if (PRESET_EMOJIS[idx]) {
+        selectedRewardIcon = PRESET_EMOJIS[idx];
+        renderEmojiPicker();
+      }
+    });
+    document.getElementById("save-reward-btn").addEventListener("click", () => {
+      if (isViewerMode) return;
+      const nameInput = document.getElementById("reward-name");
+      const costInput = document.getElementById("reward-cost");
+      const noteInput = document.getElementById("reward-note");
+      const name = nameInput.value.trim();
+      const cost = parseInt(costInput.value, 10);
+      const note = noteInput.value.trim();
+      if (!name) return alert("請先輸入獎勵名稱！");
+      if (!Number.isFinite(cost) || cost < 1) return alert("所需點數至少要 1 點！");
+      appState.customRewards.push({ id: "custom-" + Date.now(), icon: selectedRewardIcon, name, cost, note });
+      addLog(`新增自訂獎勵「${selectedRewardIcon} ${name}」（需 ${cost} 點）✨`);
+      nameInput.value = ""; noteInput.value = ""; costInput.value = "10"; selectedRewardIcon = "🎁";
+      document.getElementById("reward-form").classList.add("hidden");
+      persistState();
+    });
+    document.getElementById("rewards-container").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn || isViewerMode) return;
+      if (btn.dataset.action === "redeem") {
+        const cost = Number(btn.dataset.cost);
+        const name = btn.dataset.name;
+        if (appState.points < cost) return alert(`還差 ${cost - appState.points} 點`);
+        if (confirm(`確定花費 ${cost} 點兌換「${name}」嗎？`)) {
+          appState.points -= cost;
+          addLog(`兌換獎勵：${name}（-${cost} 點）🎁`);
+          persistState();
+        }
+      } else if (btn.dataset.action === "delete-reward") {
+        const id = btn.dataset.id;
+        const target = appState.customRewards.find(r => r.id === id);
+        if (!target || !confirm(`確定刪除自訂獎勵「${target.name}」嗎？`)) return;
+        appState.customRewards = appState.customRewards.filter(r => r.id !== id);
+        addLog(`刪除自訂獎勵「${target.name}」`);
+        persistState();
+      }
+    });
+
+    document.getElementById("settle-btn").addEventListener("click", () => {
+      if (isViewerMode || appState.settledToday) return alert("今天已經結算過囉！");
+      const todayKey = getTodayStr();
+      const anyDone = Object.values(appState.todayStatus).some(s => s === "full" || s === "min");
+      appState.history[todayKey] = appState.history[todayKey] || {};
+      if (anyDone) {
+        appState.settledToday = true;
+        appState.history[todayKey].settled = true;
+        appState.history[todayKey].penaltyAdded = 0;
+        appState.history[todayKey].passUsed = false;
+        addLog("睡前結算成功：今日有完成任務，安全過關！✨");
+      } else if (appState.passes > 0 && confirm(`今天掛零！要消耗 1 張免死金牌（剩 ${appState.passes} 張）抵銷 NT$ 100 紅包嗎？`)) {
+        appState.passes -= 1; appState.settledToday = true;
+        appState.history[todayKey].settled = true;
+        appState.history[todayKey].passUsed = true;
+        appState.history[todayKey].penaltyAdded = 0;
+        addLog(`消耗 1 張免死金牌抵銷懲罰（剩 ${appState.passes} 張）🏅`);
+      } else {
+        appState.penalty += 100; appState.settledToday = true;
+        appState.history[todayKey].settled = true;
+        appState.history[todayKey].penaltyAdded = 100;
+        appState.history[todayKey].passUsed = false;
+        addLog("今日掛零，累計懲罰紅包 +NT$ 100 💸");
+      }
+      persistState();
+    });
+
+    document.getElementById("clear-penalty-btn").addEventListener("click", () => {
+      if (isViewerMode || appState.penalty === 0) return;
+      if (confirm(`確認已發放 NT$ ${appState.penalty} 紅包並歸零嗎？`)) {
+        addLog(`已清償懲罰紅包 NT$ ${appState.penalty} ✅`);
+        appState.penalty = 0;
+        persistState();
+      }
+    });
+    document.getElementById("reset-passes-btn").addEventListener("click", () => {
+      if (isViewerMode) return;
+      if (confirm("確定重置本週免死金牌為 2 張嗎？")) {
+        appState.passes = 2;
+        addLog("手動重置本週免死金牌為 2 張 🏅");
+        persistState();
+      }
+    });
+
+    loadLocalBackup();
+    renderEmojiPicker();
+    renderUI();
+  </script>
+
+  <script type="module">
+    try {
+      const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+      const { getDatabase, ref, onValue, set } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js");
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyBhSd4jdg7np146kK2cc4oXgjMROliP8cM",
+        authDomain: "habit-tracker-ef24b.firebaseapp.com",
+        databaseURL: "https://habit-tracker-ef24b-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "habit-tracker-ef24b",
+        storageBucket: "habit-tracker-ef24b.firebasestorage.app",
+        messagingSenderId: "505419466942",
+        appId: "1:505419466942:web:41cd017909a9a7e20336ef"
+      };
+
+      const app = initializeApp(firebaseConfig);
+      const db = getDatabase(app);
+      const stateRef = ref(db, "habitTracker/mainUser");
+
+      cloudSaveFn = (payload) => {
+        set(stateRef, payload).catch(err => {
+          const badge = document.getElementById("sync-badge");
+          badge.textContent = "⚠️ 僅存本機";
+          badge.className = "text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30";
+          showDebug("雲端寫入失敗（已保留本機備援）：" + err.message);
+        });
+      };
+
+      onValue(stateRef, (snapshot) => {
+        hasCloudSynced = true;
+        clearDebug();
+        const badge = document.getElementById("sync-badge");
+        badge.textContent = "☁️ 雲端已同步";
+        badge.className = "text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+
+        const data = snapshot.val();
+        if (data) {
+          appState = normalizeState(data);
+          saveLocalBackup();
+        } else if (!isViewerMode) {
+          set(stateRef, appState);
+        }
+        renderUI();
+      }, (err) => {
+        const badge = document.getElementById("sync-badge");
+        badge.textContent = hasCloudSynced ? "⚠️ 同步中斷" : "📱 本機備援";
+        badge.className = "text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30";
+        showDebug("Firebase 讀取錯誤（已保留本機備援）：" + err.message);
+      });
+    } catch (err) {
+      const badge = document.getElementById("sync-badge");
+      badge.textContent = "📱 本機備援";
+      badge.className = "text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30";
+      showDebug("雲端模組載入失敗（已保留本機備援）：" + err.message);
+    }
+  </script>
+</body>
+</html>
