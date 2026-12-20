@@ -1,387 +1,1098 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-Hant">
 <head>
-    <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Winforbet Gaming｜PH #1 Online Casino</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght:@100;500;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css">
-    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
-    <link rel="stylesheet" href="./scss/index.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <!-- iOS PWA 主畫面全螢幕設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="自律小金庫" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>自律小金庫｜每日習慣與獎懲追蹤器</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* 針對 iPhone 瀏海與底部安全區域進行適配，並優化觸控體驗 */
+    :root {
+      --sat: env(safe-area-inset-top, 16px);
+      --sab: env(safe-area-inset-bottom, 20px);
+    }
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      padding-top: max(16px, var(--sat));
+      padding-bottom: max(28px, var(--sab));
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    /* 自訂捲軸隱藏但可滑動 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      50% { transform: scale(1.02); opacity: 1; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+    .timer-active {
+      animation: pulse-ring 2s infinite ease-in-out;
+    }
+  </style>
 </head>
-<body>
-    <header>
-        <div class="header bg-black">
-            <div class="container">
-                <div class="row d-flex">
-                    <div class="logo col-11 d-flex justify-content-center">
-                        <img src="./img/winfordbet gaming 4.webp" alt="">
-                    </div>
-                    <div class="sign-log col-1 d-flex justify-content-end">
-                        <div class="log">
-                            <a href="">log-in</a>
-                        </div>
-                        <div class="sign">
-                            <a href="">sign-in</a>
-                        </div>
-                    </div>
-                </div>
-            </div>
+<body class="bg-slate-950 text-slate-100 min-h-screen select-none">
+
+  <!-- 主容器：限制最大寬度以符合手機 App 視覺，平板與桌機則置中呈現 -->
+  <div class="max-w-md mx-auto px-4 space-y-5">
+
+    <!-- 頂部標題與 iPhone 安裝說明按鈕 -->
+    <header class="flex items-center justify-between pt-2">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">🌱</span>
+          <h1 class="text-xl font-extrabold tracking-tight text-white">自律小金庫</h1>
         </div>
+        <p id="currentDateText" class="text-xs text-slate-400 mt-0.5 font-medium">載入日期中...</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="toggleGuideModal(true)" class="px-3 py-2 rounded-2xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 transition text-xs font-semibold text-amber-300 border border-slate-700/80 flex items-center gap-1.5 shadow-sm">
+          <span>📱</span>
+          <span>加到主畫面</span>
+        </button>
+      </div>
     </header>
-    <nav>
-        <div class="nav bg-black w-100 d-flex justify-content-center pt-2 pb-2">
-            <div class="row d-flex justify-content-center">
-                <div class="col ">
-                    <a href="">LOTTO RESULT</a>
-                </div>
-                <div class="col ">
-                    <a href="">LOTTO</a>
-                </div>
-                <div class="col ">
-                    <a href="">POKER</a>
-                </div>
-                <div class="col">
-                    <a href="">SLOT</a>
-                </div>
-                <div class="col">
-                    <a href="">SPORT</a>
-                </div>
-                <div class="col">
-                    <a href="">SABONG </a>
-                </div>
-            </div>
+
+    <!-- 數據儀表板卡片 (積分 / 快樂小金庫 / 免死金牌 / 懲罰紅包) -->
+    <section class="bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/60 border border-slate-800 rounded-3xl p-4 shadow-xl space-y-4">
+      
+      <!-- 總積分與快樂小金庫 -->
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-xs font-semibold uppercase tracking-wider text-indigo-300/90">累積可用積分</span>
+          <div class="flex items-baseline gap-2 mt-0.5">
+            <span id="totalPointsDisplay" class="text-4xl font-black text-white">0</span>
+            <span class="text-sm font-bold text-indigo-300">點</span>
+            <span id="fundEquivalentDisplay" class="ml-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              = NT$ 0 基金
+            </span>
+          </div>
         </div>
-        <div class="progress"  role="progressbar" aria-label="Example 1px high" aria-valuenow="25" aria-valuemin="0" aria-valuemax="100" style="height: 3px">
-            <div class="progress-bar bg-info"></div>
-        </div>    
-    </nav>
-    <main>
-        <div class="introduce-sec bg-black position-relative">
-            <div class="container text-light d-flex h-100 ">
-                <div class="text-sec w-50 d-flex flex-wrap align-content-center pt-5">
-                    <div class="title">WINFORDBET</div>
-                    <div class="sec-title">ONLINE CASINO</div>
-                    <div class="third-title">The Best Legal Online Casino Philippines 2023</div>
-                    <div class="text">We're the most popular online casino in the Philippines. WINFORDBET is committed to building the Philippines' leading online casino platform. Winfordber offers a variety of gaminf services with a fast and secure payment process and an easy-to-use opearating system. Tens of thousands of Filipions play Winfordbet every day at Winfordbet. Join the mose rewarding Winfordbet online casino right now.</div>
-                    <div class="button col-3 mt-3 text-center p-1">
-                        <a href="">
-                            JOIN US TODAY
-                        </a>
-                    </div>
-                </div>
-            </div>
+        <div class="text-right">
+          <span class="text-[11px] text-slate-400 block">本週目標 15 點</span>
+          <span id="weeklyPointsBadge" class="inline-block mt-1 text-xs font-bold px-2.5 py-1 rounded-xl bg-indigo-500/20 text-indigo-200 border border-indigo-400/30">
+            本週 0 / 21 點
+          </span>
         </div>
-        <div class="banner">
-            <div id="myCarousel" class="carousel slide" data-bs-ride="carousel">
-                <div class="carousel-inner">
-                  <div class="carousel-item active">
-                    <img src="./img/首頁圖片.webp" class="d-block w-100" alt="...">
+      </div>
+
+      <!-- 週進度條 (目標 15 點解鎖放風券) -->
+      <div class="space-y-1.5">
+        <div class="flex justify-between text-[11px] text-slate-400 font-medium">
+          <span>週獎勵解鎖進度 (達 15 點可換放風券)</span>
+          <span id="weeklyProgressPercent" class="text-indigo-300 font-bold">0%</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden p-0.5">
+          <div id="weeklyProgressBar" class="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-emerald-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- 雙核心安全閥：免死金牌 vs 懲罰紅包 -->
+      <div class="grid grid-cols-2 gap-3 pt-1">
+        <!-- 免死金牌區塊 -->
+        <div class="bg-slate-950/70 border border-slate-800/90 rounded-2xl p-3 flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-amber-300 flex items-center gap-1">🛡️ 免死金牌</span>
+            <span id="skipPassCountDisplay" class="text-sm font-black text-white">2 / 2</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1 leading-tight">加班或育兒突發狀況可用，免除今日掛零罰款</p>
+          <button id="useSkipPassBtn" onclick="useSkipPassToday()" class="mt-2.5 w-full py-2 px-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 active:scale-95 text-amber-300 border border-amber-500/30 text-xs font-bold transition">
+            今日使用金牌
+          </button>
+        </div>
+
+        <!-- 懲罰紅包累計區塊 -->
+        <div class="bg-slate-950/70 border border-slate-800/90 rounded-2xl p-3 flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-rose-400 flex items-center gap-1">🧧 懲罰紅包</span>
+            <span id="penaltyAmountDisplay" class="text-sm font-black text-rose-300">NT$ 0</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1 leading-tight">單日全掛零且無金牌時 +$100 給伴侶或指定對象</p>
+          <div class="mt-2.5 flex gap-1.5">
+            <button onclick="addManualPenalty()" class="flex-1 py-2 px-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 active:scale-95 text-rose-300 border border-rose-500/30 text-[11px] font-bold transition">
+              +$100
+            </button>
+            <button onclick="resetPenalty()" class="flex-1 py-2 px-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 text-[11px] font-semibold transition">
+              已發/歸零
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 本週七日打卡狀態燈號 -->
+      <div class="pt-1 border-t border-slate-800/80">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-semibold text-slate-400">本週執行軌跡 (週一 ~ 週日)</span>
+          <button onclick="confirmResetWeek()" class="text-[11px] text-slate-500 hover:text-slate-300 underline">開啟新的一週</button>
+        </div>
+        <div id="weekDaysGrid" class="grid grid-cols-7 gap-1.5 text-center">
+          <!-- 由 JS 動態渲染一到日的狀態 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 導覽分頁切換 (今日任務 / 獎勵兌換商店) -->
+    <div class="grid grid-cols-2 gap-2 p-1 bg-slate-900 rounded-2xl border border-slate-800">
+      <button id="tabTodayBtn" onclick="switchTab('today')" class="py-2.5 rounded-xl text-sm font-bold bg-indigo-600 text-white shadow transition">
+        ⏱️ 今日三項習慣
+      </button>
+      <button id="tabShopBtn" onclick="switchTab('shop')" class="py-2.5 rounded-xl text-sm font-bold text-slate-400 hover:text-white transition">
+        🎁 獎勵兌換與紀錄
+      </button>
+    </div>
+
+    <!-- 分頁一：今日三項習慣與倒數計時器 -->
+    <main id="todaySection" class="space-y-3.5">
+      
+      <!-- 今日狀態提示橫幅（若今日已使用免死金牌） -->
+      <div id="todaySkipBanner" class="hidden bg-amber-500/15 border border-amber-500/40 rounded-2xl p-3 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="text-xl">🛡️</span>
+          <div>
+            <p class="text-xs font-bold text-amber-300">今日已啟動「免死金牌」保護</p>
+            <p class="text-[11px] text-amber-200/80">今天好好休息處理突發狀況，不會觸發紅包懲罰！</p>
+          </div>
+        </div>
+        <button onclick="cancelSkipPassToday()" class="text-xs text-amber-300 underline px-2 py-1">取消</button>
+      </div>
+
+      <!-- 習慣卡片列表容器 -->
+      <div id="habitsContainer" class="space-y-3.5">
+        <!-- 由 JS 動態生成三個習慣卡片 -->
+      </div>
+
+      <!-- 睡前每日結算按鈕 -->
+      <div class="pt-2">
+        <button onclick="evaluateDailySettlement()" class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-[0.99] text-white font-extrabold text-sm shadow-lg shadow-emerald-950/50 flex items-center justify-center gap-2 transition">
+          <span>🌙</span>
+          <span>睡前結算今日成果 (22:30 儀式)</span>
+        </button>
+        <p class="text-center text-[11px] text-slate-500 mt-2">
+          💡 提醒：若今天真的太累，每項習慣只要按「2分鐘最低門檻」即可免罰！
+        </p>
+      </div>
+    </main>
+
+    <!-- 分頁二：獎勵兌換商店與歷史紀錄 -->
+    <section id="shopSection" class="hidden space-y-4">
+      
+      <!-- 內建與自訂獎勵清單 -->
+      <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-extrabold text-white flex items-center gap-1.5">
+            <span>🏆</span> 快樂小金庫與放風券兌換
+          </h2>
+          <span id="shopPointsBadge" class="text-xs font-bold text-indigo-300 bg-indigo-500/15 px-2.5 py-1 rounded-xl">
+            現有 0 點
+          </span>
+        </div>
+        <p class="text-xs text-slate-400">完成習慣累積的點數，用來換取毫無罪惡感的專屬休息時間或購物基金！</p>
+
+        <div id="rewardsList" class="space-y-2.5 pt-1">
+          <!-- 由 JS 動態生成獎勵卡片 -->
+        </div>
+
+        <!-- 新增自訂獎勵表單 -->
+        <div class="pt-3 border-t border-slate-800 space-y-2">
+          <p class="text-xs font-bold text-slate-300">＋ 新增專屬獎勵目標</p>
+          <div class="flex gap-2">
+            <input id="customRewardTitle" type="text" placeholder="例如：買新書 / 喝手搖飲" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+            <input id="customRewardCost" type="number" min="1" max="100" placeholder="點數" class="w-20 bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+            <button onclick="addCustomReward()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-xs font-bold text-white transition">
+              新增
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 兌換與獎懲歷史紀錄 -->
+      <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-slate-200">📜 近期獎懲與兌換紀錄</h3>
+          <button onclick="clearLogs()" class="text-[11px] text-slate-500 hover:text-slate-300">清除紀錄</button>
+        </div>
+        <div id="historyLogList" class="space-y-2 max-h-60 overflow-y-auto no-scrollbar">
+          <!-- 由 JS 動態渲染歷史紀錄 -->
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- 自訂訊息提示框 (取代原生 alert / confirm) -->
+  <div id="customModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4 transform transition-all">
+      <div class="flex items-center gap-2.5">
+        <span id="modalIcon" class="text-2xl">✨</span>
+        <h3 id="modalTitle" class="text-lg font-extrabold text-white">提示訊息</h3>
+      </div>
+      <p id="modalMessage" class="text-sm text-slate-300 leading-relaxed whitespace-pre-line"></p>
+      <div id="modalActions" class="flex gap-2.5 pt-2">
+        <!-- 動態按鈕 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- iPhone 加到主畫面教學彈窗 -->
+  <div id="guideModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-white flex items-center gap-2">
+          <span>📱</span> 變成 iPhone 專屬 App
+        </h3>
+        <button onclick="toggleGuideModal(false)" class="w-8 h-8 rounded-full bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center font-bold">✕</button>
+      </div>
+      <div class="space-y-3 text-xs text-slate-300 leading-relaxed">
+        <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-1.5">
+          <p class="font-bold text-indigo-300 text-sm">步驟 1：使用 Safari 開啟此網頁</p>
+          <p>將這份 HTML 檔案上傳至免費網頁空間（如 GitHub Pages、Netlify Drop 或 Vercel），取得網址後用 iPhone 的 <strong>Safari 瀏覽器</strong>打開。</p>
+        </div>
+        <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-1.5">
+          <p class="font-bold text-indigo-300 text-sm">步驟 2：加入主畫面</p>
+          <p>點擊 Safari 底部中間的 <strong>「分享」按鈕（方框向上箭頭）</strong>，往下滑找到並點選 <strong>「加入主畫面」</strong>，按下右上角「新增」。</p>
+        </div>
+        <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-1.5">
+          <p class="font-bold text-emerald-300 text-sm">步驟 3：搭配 Apple 捷徑自動提醒</p>
+          <p>在 iPhone「捷徑」App 的「自動化」設定每天 <strong>07:15、12:45、22:00</strong>，動作選擇「打開網頁」並貼上這個網址，時間到就會自動跳出你的專屬 App！</p>
+        </div>
+      </div>
+      <button onclick="toggleGuideModal(false)" class="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm">
+        我知道了，開始使用！
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * 核心狀態與預設資料結構
+     * 所有進度自動儲存於瀏覽器 localStorage，關閉網頁或重新開啟 iPhone 主畫面 App 皆會保留。
+     */
+    const STORAGE_KEY = 'self_discipline_vault_v1';
+
+    // 預設三項核心習慣設定
+    const DEFAULT_HABITS = [
+      {
+        id: 'exercise',
+        title: '晨間運動',
+        schedule: '建議 07:15｜起床洗漱前',
+        durationMinutes: 15,
+        icon: '🏃‍♂️',
+        color: 'emerald',
+        tip: '居家核心、深蹲、棒式或基礎瑜珈伸展',
+        minTip: '2分鐘伸展或開合跳'
+      },
+      {
+        id: 'meditation',
+        title: '午休 / 下班冥想',
+        schedule: '建議 12:45 或進家門前',
+        durationMinutes: 10,
+        icon: '🧘‍♂️',
+        color: 'sky',
+        tip: '戴上耳機閉目養神，把工作壓力留在門外',
+        minTip: '閉眼完成 3 次深呼吸'
+      },
+      {
+        id: 'reading',
+        title: '睡前閱讀',
+        schedule: '建議 22:00｜小孩入睡後',
+        durationMinutes: 20,
+        icon: '📖',
+        color: 'violet',
+        tip: '手機放臥室外面充電，看散文、小說或科普書',
+        minTip: '翻開書本閱讀至少 1 頁'
+      }
+    ];
+
+    const DEFAULT_REWARDS = [
+      { id: 'r1', title: '2小時專屬 Me Time 放風券', cost: 15, icon: '☕', desc: '與伴侶協調，享受完全不被打擾的自由時光' },
+      { id: 'r2', title: '娛樂 / 購物基金提領 (NT$750)', cost: 15, icon: '🛍️', desc: '從快樂小金庫提領 750 元，當月必須花掉！' },
+      { id: 'r3', title: '無罪惡感追劇 / 遊戲 1 小時', cost: 5, icon: '🎮', desc: '忙碌週間的小確幸充電時間' }
+    ];
+
+    // 取得今天日期字串 (YYYY-MM-DD)
+    function getTodayStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    // 取得今天是星期幾 (0=週一 ... 6=週日)
+    function getMondayBasedDayIndex() {
+      const day = new Date().getDay(); // 0 is Sunday
+      return day === 0 ? 6 : day - 1;
+    }
+
+    // 應用程式全域狀態
+    let appState = {
+      lastActiveDate: getTodayStr(),
+      totalPoints: 0,           // 目前可用積分
+      weeklyPoints: 0,          // 本週累積積分
+      skipPassesRemaining: 2,   // 本週剩餘免死金牌 (每週2張)
+      penaltyAmount: 0,         // 累計懲罰紅包金額 (NT$)
+      todaySkipUsed: false,     // 今日是否已使用免死金牌
+      todaySettled: false,      // 今日是否已執行過睡前結算
+      // 今日三項習慣狀態: 'none' | 'min' (2分鐘最低門檻) | 'full' (完整達標 +1點)
+      todayStatus: {
+        exercise: 'none',
+        meditation: 'none',
+        reading: 'none'
+      },
+      // 本週 7 天狀態陣列 (週一到週日): 'pending' | 'done' | 'min' | 'skip' | 'fail'
+      weekHistory: ['pending', 'pending', 'pending', 'pending', 'pending', 'pending', 'pending'],
+      rewards: [...DEFAULT_REWARDS],
+      logs: []
+    };
+
+    // 記憶體中的計時器狀態 (不需寫入 localStorage，避免背景時間錯亂)
+    let timers = {
+      exercise: { remaining: 15 * 60, running: false, intervalId: null },
+      meditation: { remaining: 10 * 60, running: false, intervalId: null },
+      reading: { remaining: 20 * 60, running: false, intervalId: null }
+    };
+
+    /**
+     * 讀取與儲存狀態，並自動處理「跨日結算檢查」
+     */
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          appState = { ...appState, ...parsed };
+        }
+      } catch (e) {
+        console.error('讀取本地紀錄失敗:', e);
+      }
+
+      const today = getTodayStr();
+      // 若偵測到跨日（新的一天開啟 App）
+      if (appState.lastActiveDate !== today) {
+        handleNewDayTransition(appState.lastActiveDate, today);
+      }
+      saveState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.error('儲存本地紀錄失敗:', e);
+      }
+    }
+
+    /**
+     * 跨日自動切換邏輯：結算前一日狀態並重置今日習慣
+     */
+    function handleNewDayTransition(prevDate, today) {
+      const hasAnyProgress = Object.values(appState.todayStatus).some(s => s !== 'none');
+      
+      // 如果昨天沒有手動結算，且沒任何進度也沒用金牌，自動提示或記錄
+      if (!appState.todaySettled && !hasAnyProgress && !appState.todaySkipUsed) {
+        addLog(`⚠️ 昨日 (${prevDate}) 未完成任何習慣，記得確認是否補扣懲罰紅包或使用免死金牌。`);
+      }
+
+      // 如果今天是週一，且前一天不是今天，自動提示可開啟新的一週
+      const todayDayIdx = getMondayBasedDayIndex();
+      if (todayDayIdx === 0) {
+        appState.weeklyPoints = 0;
+        appState.skipPassesRemaining = 2;
+        appState.weekHistory = ['pending', 'pending', 'pending', 'pending', 'pending', 'pending', 'pending'];
+        addLog('🌅 新的一週開始！每週積分已重置，2 張免死金牌已補滿。');
+      }
+
+      // 重置今日狀態
+      appState.lastActiveDate = today;
+      appState.todaySkipUsed = false;
+      appState.todaySettled = false;
+      appState.todayStatus = {
+        exercise: 'none',
+        meditation: 'none',
+        reading: 'none'
+      };
+    }
+
+    /**
+     * Web Audio API 溫和提示音效 (計時結束時播放，不需外部音檔)
+     */
+    function playGentleChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6 和弦
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.18);
+          gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.18);
+          gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + idx * 0.18 + 0.05);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.18 + 0.9);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.18);
+          osc.stop(ctx.currentTime + idx * 0.18 + 0.95);
+        });
+      } catch (e) {
+        console.warn('無法播放音效:', e);
+      }
+    }
+
+    /**
+     * 計時器控制函式
+     */
+    function toggleTimer(habitId) {
+      const t = timers[habitId];
+      if (t.running) {
+        // 暫停
+        clearInterval(t.intervalId);
+        t.running = false;
+      } else {
+        // 啟動 (同時暫停其他正在跑的計時器，避免干擾)
+        Object.keys(timers).forEach(id => {
+          if (timers[id].running) {
+            clearInterval(timers[id].intervalId);
+            timers[id].running = false;
+          }
+        });
+        t.running = true;
+        t.intervalId = setInterval(() => {
+          if (t.remaining > 0) {
+            t.remaining--;
+            updateTimerDisplay(habitId);
+          } else {
+            // 計時完成！
+            clearInterval(t.intervalId);
+            t.running = false;
+            const habit = DEFAULT_HABITS.find(h => h.id === habitId);
+            t.remaining = habit.durationMinutes * 60;
+            playGentleChime();
+            // 自動標記為完整達標 (+1 點)
+            if (appState.todayStatus[habitId] !== 'full') {
+              setHabitStatus(habitId, 'full');
+            }
+            renderAll();
+            showModal('🎉', '時間到！習慣達標', `太棒了！你已經完成「${habit.title} ${habit.durationMinutes} 分鐘」，自動獲得 1 點積分（+NT$50 快樂基金）！`);
+          }
+        }, 1000);
+      }
+      renderHabits();
+    }
+
+    function resetTimer(habitId) {
+      const t = timers[habitId];
+      clearInterval(t.intervalId);
+      t.running = false;
+      const habit = DEFAULT_HABITS.find(h => h.id === habitId);
+      t.remaining = habit.durationMinutes * 60;
+      renderHabits();
+    }
+
+    function formatSeconds(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function updateTimerDisplay(habitId) {
+      const el = document.getElementById(`timer-text-${habitId}`);
+      if (el) {
+        el.textContent = formatSeconds(timers[habitId].remaining);
+      }
+    }
+
+    /**
+     * 設定習慣完成狀態 ('none' | 'min' | 'full')
+     */
+    function setHabitStatus(habitId, targetStatus) {
+      const current = appState.todayStatus[habitId];
+      const habit = DEFAULT_HABITS.find(h => h.id === habitId);
+
+      // 若點擊已選中的狀態，則切換回 'none' (取消勾選)
+      const nextStatus = current === targetStatus ? 'none' : targetStatus;
+
+      // 計算點數變化
+      let pointDelta = 0;
+      if (current === 'full') pointDelta -= 1;
+      if (nextStatus === 'full') pointDelta += 1;
+
+      appState.todayStatus[habitId] = nextStatus;
+      appState.totalPoints = Math.max(0, appState.totalPoints + pointDelta);
+      appState.weeklyPoints = Math.max(0, appState.weeklyPoints + pointDelta);
+
+      // 若完成任何一項習慣，自動解除今日免死金牌鎖定提示（保留金牌額度）
+      if (nextStatus !== 'none' && appState.todaySkipUsed) {
+        appState.todaySkipUsed = false;
+        appState.skipPassesRemaining = Math.min(2, appState.skipPassesRemaining + 1);
+      }
+
+      // 更新今日在週曆上的燈號
+      updateTodayWeekLamp();
+
+      if (nextStatus === 'full') {
+        addLog(`✅ 完成「${habit.title}」完整目標 (+1 點)`);
+      } else if (nextStatus === 'min') {
+        addLog(`🛡️ 啟動「${habit.title}」2分鐘最低門檻 (免除今日罰款)`);
+      }
+
+      saveState();
+      renderAll();
+    }
+
+    /**
+     * 更新本週七日軌跡中「今天」的狀態燈號
+     */
+    function updateTodayWeekLamp() {
+      const dayIdx = getMondayBasedDayIndex();
+      if (appState.todaySkipUsed) {
+        appState.weekHistory[dayIdx] = 'skip';
+        return;
+      }
+      const statuses = Object.values(appState.todayStatus);
+      if (statuses.includes('full')) {
+        appState.weekHistory[dayIdx] = 'done';
+      } else if (statuses.includes('min')) {
+        appState.weekHistory[dayIdx] = 'min';
+      } else {
+        appState.weekHistory[dayIdx] = 'pending';
+      }
+    }
+
+    /**
+     * 免死金牌操作
+     */
+    function useSkipPassToday() {
+      if (appState.todaySkipUsed) {
+        showModal('🛡️', '今日已使用免死金牌', '你今天已經在免死金牌的保護中了，好好休息處理突發狀況吧！');
+        return;
+      }
+      if (appState.skipPassesRemaining <= 0) {
+        showModal('⚠️', '本週免死金牌已用完', '本週 2 張免死金牌都已經用完囉！試著做「2 分鐘最低門檻」（例如深呼吸 3 次或看 1 頁書），同樣可以免除 100 元紅包懲罰！');
+        return;
+      }
+
+      showConfirmModal(
+        '🛡️',
+        '確認使用「免死金牌」？',
+        `本週目前還剩 ${appState.skipPassesRemaining} 張免死金牌。\n使用後，今天即使三項習慣全數掛零，也不會觸發 NT$100 紅包懲罰。`,
+        () => {
+          appState.skipPassesRemaining -= 1;
+          appState.todaySkipUsed = true;
+          updateTodayWeekLamp();
+          addLog('🛡️ 使用 1 張「免死金牌」保護今日進度');
+          saveState();
+          renderAll();
+        }
+      );
+    }
+
+    function cancelSkipPassToday() {
+      if (!appState.todaySkipUsed) return;
+      appState.todaySkipUsed = false;
+      appState.skipPassesRemaining = Math.min(2, appState.skipPassesRemaining + 1);
+      updateTodayWeekLamp();
+      addLog('↩️ 取消使用今日免死金牌，已退回 1 張額度');
+      saveState();
+      renderAll();
+    }
+
+    /**
+     * 懲罰紅包操作
+     */
+    function addManualPenalty() {
+      appState.penaltyAmount += 100;
+      const dayIdx = getMondayBasedDayIndex();
+      appState.weekHistory[dayIdx] = 'fail';
+      addLog('🧧 單日全掛零，懲罰紅包累計 +NT$100');
+      saveState();
+      renderAll();
+    }
+
+    function resetPenalty() {
+      if (appState.penaltyAmount === 0) {
+        showModal('✨', '目前無懲罰金額', '你的懲罰紅包目前是 NT$ 0，繼續保持！');
+        return;
+      }
+      showConfirmModal(
+        '💸',
+        '確認已發放懲罰紅包？',
+        `確認你已經將 NT$ ${appState.penaltyAmount} 發紅包給伴侶或捐給指定對象了嗎？確認後將歸零重新計算。`,
+        () => {
+          addLog(`💸 已兌現懲罰紅包 NT$ ${appState.penaltyAmount}，金額歸零`);
+          appState.penaltyAmount = 0;
+          saveState();
+          renderAll();
+        }
+      );
+    }
+
+    /**
+     * 睡前每日結算 (22:30 儀式)
+     */
+    function evaluateDailySettlement() {
+      const statuses = Object.values(appState.todayStatus);
+      const fullCount = statuses.filter(s => s === 'full').length;
+      const minCount = statuses.filter(s => s === 'min').length;
+
+      if (appState.todaySkipUsed) {
+        appState.todaySettled = true;
+        saveState();
+        showModal('🛡️', '今日安全過關（免死金牌）', '今天已使用免死金牌，無需支付紅包懲罰。早點休息，明天再繼續加油！');
+        return;
+      }
+
+      if (fullCount > 0 || minCount > 0) {
+        appState.todaySettled = true;
+        saveState();
+        const msg = fullCount === 3
+          ? '太神啦！今日三項習慣「全數完整達標」，獲得滿分 3 點（+NT$150 快樂基金）！安心睡個好覺吧！'
+          : `今日已完成 ${fullCount} 項完整目標、${minCount} 項最低門檻。\n成功守住習慣連續性，免除紅包懲罰！`;
+        showModal('🌟', '今日結算：挑戰成功！', msg);
+        return;
+      }
+
+      // 狀況：三項皆為 'none' 且未使用免死金牌
+      const actions = [];
+      if (appState.skipPassesRemaining > 0) {
+        actions.push({
+          label: `🛡️ 使用免死金牌 (剩 ${appState.skipPassesRemaining} 張)`,
+          className: 'flex-1 py-2.5 px-3 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs',
+          onClick: () => {
+            closeModal();
+            appState.skipPassesRemaining -= 1;
+            appState.todaySkipUsed = true;
+            appState.todaySettled = true;
+            updateTodayWeekLamp();
+            addLog('🛡️ 睡前結算時使用 1 張「免死金牌」免罰');
+            saveState();
+            renderAll();
+          }
+        });
+      }
+      actions.push({
+        label: '🧧 認賠！紅包 +$100',
+        className: 'flex-1 py-2.5 px-3 rounded-xl bg-rose-600 text-white font-bold text-xs',
+        onClick: () => {
+          closeModal();
+          appState.penaltyAmount += 100;
+          appState.todaySettled = true;
+          const dayIdx = getMondayBasedDayIndex();
+          appState.weekHistory[dayIdx] = 'fail';
+          addLog('🧧 睡前結算三項掛零，懲罰紅包 +NT$100');
+          saveState();
+          renderAll();
+        }
+      });
+      actions.push({
+        label: '先去補做 2 分鐘！',
+        className: 'w-full py-2.5 px-3 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs mt-1',
+        onClick: () => closeModal()
+      });
+
+      showCustomActionModal(
+        '🚨',
+        '今日三項進度目前掛零！',
+        '現在立刻花 2 分鐘伸展、深呼吸 3 次或看 1 頁書，就能直接免罰！\n或者選擇以下結算方式：',
+        actions
+      );
+    }
+
+    /**
+     * 獎勵兌換與自訂獎勵
+     */
+    function redeemReward(rewardId) {
+      const reward = appState.rewards.find(r => r.id === rewardId);
+      if (!reward) return;
+
+      if (appState.totalPoints < reward.cost) {
+        showModal('🔒', '積分還差一點點！', `兌換「${reward.title}」需要 ${reward.cost} 點，你目前有 ${appState.totalPoints} 點（還差 ${reward.cost - appState.totalPoints} 點）。繼續堅持幾天就能解鎖囉！`);
+        return;
+      }
+
+      showConfirmModal(
+        '🎁',
+        `確認兌換「${reward.title}」？`,
+        `將扣除 ${reward.cost} 點積分（剩餘 ${appState.totalPoints - reward.cost} 點）。\n這是你努力自律應得的合法戰利品，盡情享受吧！`,
+        () => {
+          appState.totalPoints -= reward.cost;
+          addLog(`🎁 兌換獎勵「${reward.title}」(-${reward.cost} 點)`);
+          saveState();
+          renderAll();
+          showModal('🎉', '兌換成功！', `已成功兌換「${reward.title}」！快去跟伴侶宣布或享受你的專屬時光吧！`);
+        }
+      );
+    }
+
+    function addCustomReward() {
+      const titleInput = document.getElementById('customRewardTitle');
+      const costInput = document.getElementById('customRewardCost');
+      const title = titleInput.value.trim();
+      const cost = parseInt(costInput.value, 10);
+
+      if (!title || isNaN(cost) || cost <= 0) {
+        showModal('⚠️', '請輸入完整獎勵資訊', '請輸入獎勵名稱以及大於 0 的所需點數。');
+        return;
+      }
+
+      appState.rewards.push({
+        id: 'custom_' + Date.now(),
+        title: title,
+        cost: cost,
+        icon: '⭐',
+        desc: '個人專屬自訂獎勵'
+      });
+
+      titleInput.value = '';
+      costInput.value = '';
+      addLog(`✨ 新增自訂獎勵「${title}」(${cost} 點)`);
+      saveState();
+      renderShop();
+    }
+
+    function deleteReward(rewardId) {
+      appState.rewards = appState.rewards.filter(r => r.id !== rewardId);
+      saveState();
+      renderShop();
+    }
+
+    /**
+     * 開啟新的一週重置
+     */
+    function confirmResetWeek() {
+      showConfirmModal(
+        '🔄',
+        '開啟新的一週？',
+        '這會將「本週積分」歸零、補滿「2 張免死金牌」並清空週一至週日的軌跡燈號（你累積的「總可用積分」與「快樂小金庫」會完整保留）。',
+        () => {
+          appState.weeklyPoints = 0;
+          appState.skipPassesRemaining = 2;
+          appState.todaySkipUsed = false;
+          appState.weekHistory = ['pending', 'pending', 'pending', 'pending', 'pending', 'pending', 'pending'];
+          updateTodayWeekLamp();
+          addLog('🔄 手動開啟新的一週，本週進度已重置、免死金牌已補滿');
+          saveState();
+          renderAll();
+        }
+      );
+    }
+
+    /**
+     * 歷史紀錄輔助
+     */
+    function addLog(text) {
+      const now = new Date();
+      const timeStr = `${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      appState.logs.unshift({ time: timeStr, text });
+      if (appState.logs.length > 30) appState.logs.pop();
+    }
+
+    function clearLogs() {
+      appState.logs = [];
+      saveState();
+      renderShop();
+    }
+
+    /**
+     * UI 渲染函式群
+     */
+    function renderHeaderAndDashboard() {
+      // 日期顯示
+      const now = new Date();
+      const weekNames = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+      document.getElementById('currentDateText').textContent =
+        `${now.getFullYear()} 年 ${now.getMonth() + 1} 月 ${now.getDate()} 日 (${weekNames[now.getDay()]})`;
+
+      // 積分與快樂小金庫 (1 點 = NT$50)
+      document.getElementById('totalPointsDisplay').textContent = appState.totalPoints;
+      document.getElementById('fundEquivalentDisplay').textContent = `= NT$ ${appState.totalPoints * 50} 基金`;
+      document.getElementById('weeklyPointsBadge').textContent = `本週 ${appState.weeklyPoints} / 21 點`;
+      document.getElementById('shopPointsBadge').textContent = `現有 ${appState.totalPoints} 點`;
+
+      // 15 點解鎖進度條
+      const pct = Math.min(100, Math.round((appState.weeklyPoints / 15) * 100));
+      document.getElementById('weeklyProgressPercent').textContent = `${pct}%`;
+      document.getElementById('weeklyProgressBar').style.width = `${pct}%`;
+
+      // 免死金牌與懲罰紅包
+      document.getElementById('skipPassCountDisplay').textContent = `${appState.skipPassesRemaining} / 2`;
+      const skipBtn = document.getElementById('useSkipPassBtn');
+      if (appState.todaySkipUsed) {
+        skipBtn.textContent = '🛡️ 今日已啟動保護';
+        skipBtn.className = 'mt-2.5 w-full py-2 px-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-extrabold transition';
+      } else {
+        skipBtn.textContent = '今日使用金牌';
+        skipBtn.className = 'mt-2.5 w-full py-2 px-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 active:scale-95 text-amber-300 border border-amber-500/30 text-xs font-bold transition';
+      }
+
+      document.getElementById('penaltyAmountDisplay').textContent = `NT$ ${appState.penaltyAmount}`;
+
+      // 今日免死金牌橫幅
+      const banner = document.getElementById('todaySkipBanner');
+      if (appState.todaySkipUsed) {
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      // 渲染週一到週日燈號
+      const labels = ['一', '二', '三', '四', '五', '六', '日'];
+      const todayIdx = getMondayBasedDayIndex();
+      const grid = document.getElementById('weekDaysGrid');
+      grid.innerHTML = labels.map((label, idx) => {
+        const status = appState.weekHistory[idx] || 'pending';
+        const isToday = idx === todayIdx;
+        let badge = '·';
+        let style = 'bg-slate-800/80 text-slate-500 border-slate-700/60';
+        if (status === 'done') {
+          badge = '✓';
+          style = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 font-black';
+        } else if (status === 'min') {
+          badge = '2m';
+          style = 'bg-sky-500/20 text-sky-300 border-sky-500/40 font-bold';
+        } else if (status === 'skip') {
+          badge = '🛡️';
+          style = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+        } else if (status === 'fail') {
+          badge = '🧧';
+          style = 'bg-rose-500/20 text-rose-300 border-rose-500/40';
+        }
+        const ringClass = isToday ? 'ring-2 ring-indigo-400' : '';
+        return `
+          <div class="flex flex-col items-center gap-1">
+            <span class="text-[10px] ${isToday ? 'text-indigo-300 font-bold' : 'text-slate-500'}">${label}</span>
+            <div class="w-8 h-8 rounded-xl border ${style} ${ringClass} flex items-center justify-center text-xs">
+              ${badge}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderHabits() {
+      const container = document.getElementById('habitsContainer');
+      container.innerHTML = DEFAULT_HABITS.map(habit => {
+        const status = appState.todayStatus[habit.id]; // 'none' | 'min' | 'full'
+        const timer = timers[habit.id];
+        const isFull = status === 'full';
+        const isMin = status === 'min';
+
+        const cardBorder = isFull
+          ? 'border-emerald-500/60 bg-emerald-950/15'
+          : isMin
+          ? 'border-sky-500/50 bg-sky-950/15'
+          : 'border-slate-800 bg-slate-900';
+
+        return `
+          <div class="rounded-3xl border ${cardBorder} p-4 shadow-md transition-all space-y-3.5">
+            <!-- 標題與時間建議 -->
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-slate-800/90 border border-slate-700/70 flex items-center justify-center text-2xl shrink-0">
+                  ${habit.icon}
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h3 class="text-base font-extrabold text-white">${habit.title}</h3>
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300">${habit.durationMinutes} 分鐘</span>
                   </div>
-                  <div class="carousel-item">
-                    <img src="./img/winfordbet gaming 4.webp" class="d-block w-100" alt="...">
-                  </div>
-                  <div class="carousel-item">
-                    <img src="..." class="d-block w-100" alt="...">
-                  </div>
+                  <p class="text-[11px] text-indigo-300/90 font-medium mt-0.5">${habit.schedule}</p>
                 </div>
               </div>
-        </div>
-        <div class="allTextContainer">
-            <div class="gallery-map h-100">
-                <div class="container h-100">
-                    <div class="row text-sec text-light text-center">
-                        <div class="title col-12 pt-4">
-                            <h2>
-                                PARTICIPATE IN PROMOTIONS TO GET REWARDS
-                            </h2>
-                        </div>
-                        <div class="sec-title col-12 pb-4">
-                            <h2>
-                                BECOME AN AGENT AND MAKE MORE MONEY
-                            </h2>
-                        </div>
-                        <div class="text col-12">
-                            In order to receive high-quality promotion rewards, please join Voslot membership and redeem the best welcome bonus, from free spons, no deposit offers and casino bonuses to outstanding bet You can get slot free spins in the voslot welcome package when you deposit for the first time, like free spins bonus, free spins are more generous than regular welcome bonus-es because they are only used in slot games. Free spins is a perfect way for novice players to become familiar with the
-                        </div>
-                    </div>
-                    <div class="row gallery ">
-                        <div class="top-card col-12 d-flex justify-content-center">
-                            <div class="col-3 card-bg"></div>
-                            <div class="col- mid-card">
-                                <div class="mid-in-card col-12 d-flex">
-                                    <div class="col-4 card"></div>
-                                    <div class="col-4 card"></div>
-                                    <div class="col-4 card"></div>
-                                </div>
-                                <div class="mid-in-card col-12 d-flex">
-                                    <div class="col-4 card"></div>
-                                    <div class="col-4 card"></div>
-                                    <div class="col-4 card"></div>
-                                </div>
-                            </div>
-                            <div class="col-3 card-bg"></div>
-                        </div>
-                        <div class="down-card col-12 d-flex justify-content-center">
-                            <div class="col-3 card-bg"></div>
-                            <div class="col- mid-card">
-                                <div class="mid-in-card col-12 d-flex">
-                                    <div class="col-4 card"></div>
-                                    <div class="col-4 card"></div>
-                                    <div class="col-4 card"></div>
-                                </div>
-                                <div class="mid-in-card col-12 d-flex">
-                                    <div class="col-4 card"></div>
-                                    <div class="col-4 card"></div>
-                                    <div class="col-4 card"></div>
-                                </div>
-                            </div>
-                            <div class="col-3 card-bg"></div>
-                        </div>
-                    </div>
-                </div>
+              <!-- 狀態徽章 -->
+              <div>
+                ${isFull ? '<span class="px-2.5 py-1 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-extrabold">+1 點達成</span>' : ''}
+                ${isMin ? '<span class="px-2.5 py-1 rounded-xl bg-sky-500/20 text-sky-300 border border-sky-500/40 text-xs font-bold">最低門檻免罰</span>' : ''}
+              </div>
             </div>
-            <div class="bounsContainer">
-                <div class="container text-light">
-                    <div class="row">
-                        <div class="title text-center">
-                            <h2>SIGN UP TODAY & CLAIM YOURS 1ST BONUS!</h2>
-                        </div>
-                    </div>
-                    <div class="row card-sec d-flex justify-content-evenly">
-                        <div class="col card"></div>
-                        <div class="col card"></div>
-                        <div class="col card"></div>
-                        <div class="col card"></div>
-                    </div>
-                </div>
-            </div>
-            <div class="moreContainer"> 
-                <div class="container">
-                    <div class="row text-center">
-                        <div class="title text-light">
-                            <h2>
-                                LEARN MORE WITH OUR BLOG TIPS
-                            </h2>
-                        </div>
-                    </div>
-                    <div class="card-sec d-flex justify-content-center">
-                        <div class="card" style="width: 18rem;">
-                            <img src="./img/PG-14.webp" class="card-img-top" alt="...">
-                            <div class="card-body">
-                                <h5 class="card-title">How To Double Your Investment At Great Odds?</h5>
-                                <p class="card-text">June 12, 2023 / Poker</p>
-                                <p class="card-text">Some quick example text to build on the card title and make up the bulk of the card's content.</p>
-                                <a href="#" class="text-warning text-decoration-none">Go somewhere</a>
-                            </div>
-                        </div>
-                        <div class="card" style="width: 18rem;">
-                            <img src="..." class="card-img-top" alt="...">
-                            <div class="card-body">
-                                <h5 class="card-title">Battle Of The Odds, Which Is The Best Option?</h5>
-                                <p class="card-text">June 12, 2023 / Poker</p>
-                                <p class="card-text">Some quick example text to build on the card title and make up the bulk of the card's content.</p>
-                                <a href="#" class="text-warning text-decoration-none">Go somewhere</a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="bestContainer">
-                <div class="container">
-                    <div class="title text-center text-light pt-4 pb-4">
-                        <h2>
-                            BEST SERVICE
-                        </h2>
-                    </div>
-                    <div class="card-sec d-flex text-center gap-2">
-                        <div class="card w-25 position-relative">
-                            <div class="img position-absolute start-50 translate-middle-x"></div>
-                            <div class="card-title pt-5 pb-3">HONETSY</div>
-                            <div class="card-text pb-3">Winfordbet offers 24/7 customer serveice. Our service team is rigorously trained to make sure that they are professional, friendly, and dedicated to customers.</div>
-                        </div>
-                        <div class="card w-25 ">
-                            <div class="img position-absolute start-50 translate-middle-x"></div>
-                            <div class="card-title pt-5 pb-3">HONETSY</div>
-                            <div class="card-text pb-3">Winfordbet offers 24/7 customer serveice. Our service team is rigorously trained to make sure that they are professional, friendly, and dedicated to customers.</div>
-                        </div>
-                        <div class="card w-25 ">
-                            <div class="img position-absolute start-50 translate-middle-x"></div>
-                            <div class="card-title pt-5 pb-3">HONETSY</div>
-                            <div class="card-text pb-3">Winfordbet offers 24/7 customer serveice. Our service team is rigorously trained to make sure that they are professional, friendly, and dedicated to customers.</div>
-                        </div>
-                        <div class="card w-25 ">
-                            <div class="img position-absolute start-50 translate-middle-x"></div>
-                            <div class="card-title pt-5 pb-3">HONETSY</div>
-                            <div class="card-text pb-3">Winfordbet offers 24/7 customer serveice. Our service team is rigorously trained to make sure that they are professional, friendly, and dedicated to customers.</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="frequentlyContainer h-100">
-                <div class="container">
-                    <div class="title text-light text-center pt-4 pb-4">
-                        <h2>
-                            FREQUENTLY ASK QUESTION
-                        </h2>
-                    </div>
-                    <div class="container d-flex justify-content-evenly">
-                        <div class="text-sec w-50 d-flex flex-column align-items-center justify-content-center gap-2">
-                            <div class="question">
-                                <div class="title pe-2 pt-1 pb-1 ms-3 d-flex align-items-center">Q. Why should I play casion games at Nustabet online casino?<span><div class="icon ms-4"></div></span></div>
-                                <div class="text text-light"> 
-                                    A: It's
-                                </div>
-                            </div>
-                            <div class="question">
-                                <div class="title pe-2 pt-1 pb-1 ms-3 d-flex align-items-center">Q. Why should I play casion games at Nustabet online casino?<span><div class="icon ms-4"></div></span></div>
-                                <div class="text text-light">sdsdada</div>
-                            </div>
-                            <div class="question">
-                                <div class="title pe-2 pt-1 pb-1 ms-3 d-flex align-items-center">Q. Why should I play casion games at Nustabet online casino?<span><div class="icon ms-4"></div></span></div>
-                                <div class="text text-light">dsdsd</div>
-                            </div>
-                            <div class="question">
-                                <div class="title pe-2 pt-1 pb-1 ms-3 d-flex align-items-center">Q. Why should I play casion games at Nustabet online casino?<span><div class="icon ms-4"></div></span></div>
-                                <div class="text text-light">sdsd</div>
-                            </div>
-                        </div>
-                        <div class="img w-50">
-                            <img src="./img/PG-14.webp" alt="">
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </main>
-    <footer>
-        <div class="foot">
-            <div class="footContainer">
-                <div class="container pb-4 d-flex justify-content-center">
-                    <div class="logo-sec col-4 d-flex flex-column align-items-end me-3 h-100">
-                        <div class="col logo
-                        pt-5 pb-4">
-                            <img src="./img/winfordbet gaming 3.webp" alt="">
-                        </div>
-                        <div class="app d-flex gap-1">
-                            <div>
-                                <img class="rounded" src="./img/789-08.png" alt="">
-                            </div>
-                            <div>
-                                <img class="rounded" src="./img/789-09.png" alt="">
-                            </div>
-                        </div>
-                    </div>
-                    <div class="link-sec col-6 text-light d-flex pt-5 h-100">
-                        <ul>
-                            <li class="title">Casino</li>
-                            <li>
-                                <a href="">Roulette</a>
-                                </li>
-                            <li>
-                                <a href=""> Color Game</a>
-                            </li>
-                            <li>
-                                <a href="">Slot Machine</a>
-                            </li>
-                            <li>
-                                <a href="">Bingo</a>
-                            </li>
-                            <li>
-                                <a href="">Lottery Games</a>
-                            </li>
-                            <li>
-                                <a href="">Lottery</a>
-                            </li>
-                        </ul>
-                        <ul>
-                            <li class="title">SPORTS</li>
-                            <li>
-                                <a href="">Football</a>
-                            </li>
-                            <li>
-                                <a href="">Basketball</a>
-                            </li>
-                            <li>
-                                <a href="">Esports</a>
-                            </li>
-                            <li>
-                                <a href="">Boxing</a>
-                            </li>
-                            <li>
-                                <a href="">Fishing</a>
-                            </li>
-                            <li>
-                                <a href="">e-Sports</a>
-                            </li>
-                        </ul>
-                        <ul>
-                            <li class="title">PROMOTIONS</li>
-                            <li>
-                                <a href="">Doudizhu</a>
-                                </li>
-                            <li>
-                                <a href="">Baccarat</a>
-                            </li>
-                            <li>
-                                <a href="">Pusoy Dot</a>
-                            </li>
-                            <li>
-                                <a href="">Blackjack</a>
-                            </li>
-                            <li>
-                                <a href="">Pusoy</a>
-                            </li>
-                            <li>
-                                <a href="">Tongits go</a>
-                            </li>
-                        </ul>
-                    </div>
-                </div>
-                <div class="copyright text-center text-light">
-                    Copyright © 2022 Winforbet Gaming 
-                </div>
-            </div>
-        </div>
-    </footer>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
-    <script>
-        AOS.init();
-        const myCarouselElement = document.querySelector('#myCarousel')
-        const carousel = new bootstrap.Carousel(myCarouselElement, {
-        interval: 2000,
-        })
 
-        let nav = document.querySelector('.nav')
-        let progress = document.querySelector('.progress')
-        let progressBar = document.querySelector('.progress-bar')
+            <p class="text-xs text-slate-400 leading-relaxed">${habit.tip}</p>
 
-        window.addEventListener('scroll',function(){
-            progress.style.width = `${(scrollY / 4666) * 100}%`
-            if(window.scrollY > 200){
-                nav.classList.add('top-block')
-                progress.classList.add('progress-block')
-            }else {
-                nav.classList.remove('top-block')
-                progress.classList.remove('progress-block')
-            }
-        })
+            <!-- 內建倒數計時器區塊 -->
+            <div class="bg-slate-950/80 border border-slate-800/90 rounded-2xl p-3 flex items-center justify-between ${timer.running ? 'timer-active border-indigo-500/50' : ''}">
+              <div>
+                <span class="text-[10px] uppercase tracking-wider text-slate-500 block font-semibold">專注倒數計時</span>
+                <span id="timer-text-${habit.id}" class="text-2xl font-black tracking-wider font-mono ${timer.running ? 'text-indigo-300' : 'text-white'}">
+                  ${formatSeconds(timer.remaining)}
+                </span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="toggleTimer('${habit.id}')" class="px-4 py-2.5 rounded-xl font-bold text-xs active:scale-95 transition ${timer.running ? 'bg-amber-500 text-slate-950' : 'bg-indigo-600 hover:bg-indigo-500 text-white'}">
+                  ${timer.running ? '⏸ 暫停' : '▶ 開始計時'}
+                </button>
+                <button onclick="resetTimer('${habit.id}')" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 text-xs font-bold transition" title="重設時間">
+                  ↺
+                </button>
+              </div>
+            </div>
 
-        let icon = document.querySelectorAll('.icon')
-        let text = document.querySelectorAll('.frequentlyContainer .container .text-sec .question .text')
-        icon.forEach(function(data, index){
-            data.addEventListener('click',function(){
-                data.classList.toggle('deg')
-                text[index].classList.toggle('block')
-            });
-        });
+            <!-- 快速打卡按鈕列：完整達標 vs 2分鐘最低門檻 -->
+            <div class="grid grid-cols-2 gap-2.5 pt-0.5">
+              <button onclick="setHabitStatus('${habit.id}', 'full')" class="py-2.5 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition active:scale-95 border ${isFull ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow-lg shadow-emerald-950/50' : 'bg-slate-800/90 hover:bg-slate-800 text-emerald-300 border-slate-700'}">
+                <span>${isFull ? '✓' : '○'}</span>
+                <span>完整達標 (+1點)</span>
+              </button>
 
-        
+              <button onclick="setHabitStatus('${habit.id}', 'min')" class="py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 border ${isMin ? 'bg-sky-500 text-slate-950 border-sky-400' : 'bg-slate-800/90 hover:bg-slate-800 text-sky-300 border-slate-700'}" title="${habit.minTip}">
+                <span>${isMin ? '✓' : '⚡'}</span>
+                <span>2分鐘門檻 (免罰)</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
 
-    </script>
+    function renderShop() {
+      const list = document.getElementById('rewardsList');
+      list.innerHTML = appState.rewards.map(r => {
+        const canAfford = appState.totalPoints >= r.cost;
+        const isCustom = r.id.startsWith('custom_');
+        return `
+          <div class="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-3">
+            <div class="flex items-start gap-3">
+              <span class="text-2xl mt-0.5">${r.icon}</span>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h4 class="text-sm font-bold text-white">${r.title}</h4>
+                  ${isCustom ? `<button onclick="deleteReward('${r.id}')" class="text-[10px] text-slate-500 hover:text-rose-400">刪除</button>` : ''}
+                </div>
+                <p class="text-[11px] text-slate-400 mt-0.5">${r.desc}</p>
+              </div>
+            </div>
+            <button onclick="redeemReward('${r.id}')" class="shrink-0 px-3.5 py-2.5 rounded-xl text-xs font-extrabold transition active:scale-95 ${canAfford ? 'bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow' : 'bg-slate-800 text-slate-400'}">
+              ${r.cost} 點兌換
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      // 渲染歷史紀錄
+      const logList = document.getElementById('historyLogList');
+      if (appState.logs.length === 0) {
+        logList.innerHTML = '<p class="text-xs text-slate-500 text-center py-4">尚無獎懲與兌換紀錄，完成今日第一項習慣吧！</p>';
+      } else {
+        logList.innerHTML = appState.logs.map(log => `
+          <div class="flex items-start justify-between gap-2 text-xs py-2 border-b border-slate-800/60 last:border-0">
+            <span class="text-slate-300 leading-snug">${log.text}</span>
+            <span class="text-[10px] text-slate-500 shrink-0 font-mono">${log.time}</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderAll() {
+      renderHeaderAndDashboard();
+      renderHabits();
+      renderShop();
+    }
+
+    /**
+     * 分頁切換與彈窗控制
+     */
+    function switchTab(tab) {
+      const todaySec = document.getElementById('todaySection');
+      const shopSec = document.getElementById('shopSection');
+      const todayBtn = document.getElementById('tabTodayBtn');
+      const shopBtn = document.getElementById('tabShopBtn');
+
+      if (tab === 'today') {
+        todaySec.classList.remove('hidden');
+        shopSec.classList.add('hidden');
+        todayBtn.className = 'py-2.5 rounded-xl text-sm font-bold bg-indigo-600 text-white shadow transition';
+        shopBtn.className = 'py-2.5 rounded-xl text-sm font-bold text-slate-400 hover:text-white transition';
+      } else {
+        todaySec.classList.add('hidden');
+        shopSec.classList.remove('hidden');
+        shopBtn.className = 'py-2.5 rounded-xl text-sm font-bold bg-indigo-600 text-white shadow transition';
+        todayBtn.className = 'py-2.5 rounded-xl text-sm font-bold text-slate-400 hover:text-white transition';
+        renderShop();
+      }
+    }
+
+    function toggleGuideModal(show) {
+      const modal = document.getElementById('guideModal');
+      if (show) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      } else {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function showModal(icon, title, message) {
+      showCustomActionModal(icon, title, message, [
+        {
+          label: '太好了！',
+          className: 'w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm',
+          onClick: closeModal
+        }
+      ]);
+    }
+
+    function showConfirmModal(icon, title, message, onConfirm) {
+      showCustomActionModal(icon, title, message, [
+        {
+          label: '取消',
+          className: 'flex-1 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm',
+          onClick: closeModal
+        },
+        {
+          label: '確定執行',
+          className: 'flex-1 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm',
+          onClick: () => {
+            closeModal();
+            onConfirm();
+          }
+        }
+      ]);
+    }
+
+    function showCustomActionModal(icon, title, message, buttons) {
+      document.getElementById('modalIcon').textContent = icon;
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalMessage').textContent = message;
+
+      const actionsEl = document.getElementById('modalActions');
+      actionsEl.innerHTML = '';
+      actionsEl.className = buttons.length > 2 ? 'flex flex-wrap gap-2 pt-2' : 'flex gap-2.5 pt-2';
+
+      buttons.forEach(btn => {
+        const b = document.createElement('button');
+        b.textContent = btn.label;
+        b.className = btn.className;
+        b.onclick = btn.onClick;
+        actionsEl.appendChild(b);
+      });
+
+      const modal = document.getElementById('customModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('customModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // 啟動初始化
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      renderAll();
+    });
+  </script>
 </body>
 </html>
