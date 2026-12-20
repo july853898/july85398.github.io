@@ -101,6 +101,9 @@
       <h2 class="text-sm font-bold text-slate-200">今日自律任務（每項達標 +1 點）</h2>
       <span id="daily-progress-text" class="text-xs text-slate-400">完成 0 / 3</span>
     </div>
+    <div id="habits-locked-banner" class="hidden p-2.5 rounded-xl bg-amber-500/15 border border-amber-400/30 text-xs text-amber-200">
+      🔒 今日成果已結算，自律任務已鎖定，無法再修改或寫入行事曆。
+    </div>
     <div id="habits-container" class="space-y-3"></div>
   </section>
 
@@ -110,7 +113,7 @@
       <span id="settled-badge" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">今日已結算</span>
     </div>
     <p class="text-xs text-slate-400 leading-relaxed mb-3">
-      若今日三項全數掛零（連 2 分鐘門檻都沒做），需消耗 1 張免死金牌或累積 <b class="text-rose-400">NT$ 100</b> 紅包給伴侶。
+      每天晚上 12:00（00:00 跨日）會自動對前一天結算；若三項全數掛零，優先扣 1 張免死金牌，否則累積 <b class="text-rose-400">NT$ 100</b> 紅包。也可提前手動結算並鎖定當日任務。
     </p>
     <button id="settle-btn" type="button"
       class="owner-only w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-bold shadow-lg btn-press">
@@ -251,9 +254,14 @@
       settledToday: false,
       todayStatus: { exercise: "none", meditate: "none", read: "none" },
       history: {},
+      autoSettledDates: {},
       customRewards: [],
       logs: []
     };
+
+    function isHabitsLocked() {
+      return isViewerMode || Boolean(appState.settledToday);
+    }
 
     function showDebug(msg) {
       const box = document.getElementById("debug-box");
@@ -267,6 +275,14 @@
       if (!box) return;
       box.textContent = "";
       box.classList.add("hidden");
+    }
+
+    function addLogToState(state, msg) {
+      const now = new Date();
+      const t = `${String(now.getMonth() + 1).padStart(2, "0")}/${String(now.getDate()).padStart(2, "0")} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      state.logs = Array.isArray(state.logs) ? state.logs : [];
+      state.logs.unshift(`[${t}] ${msg}`);
+      if (state.logs.length > 25) state.logs.pop();
     }
 
     function syncTodayIntoHistory(state) {
@@ -292,7 +308,54 @@
       };
     }
 
-    function normalizeState(raw) {
+    function settlePreviousDayAtMidnight(state, prevDate) {
+      if (!prevDate) return false;
+      state.history = (state.history && typeof state.history === "object") ? state.history : {};
+      state.autoSettledDates = (state.autoSettledDates && typeof state.autoSettledDates === "object") ? state.autoSettledDates : {};
+
+      syncTodayIntoHistory(state);
+      const entry = state.history[prevDate] || {
+        status: { exercise: "none", meditate: "none", read: "none" },
+        fullCount: 0,
+        doneCount: 0,
+        settled: false,
+        penaltyAdded: 0,
+        passUsed: false
+      };
+
+      if (state.settledToday || entry.settled || state.autoSettledDates[prevDate]) {
+        entry.settled = true;
+        state.history[prevDate] = entry;
+        state.autoSettledDates[prevDate] = true;
+        return false;
+      }
+
+      const anyDone = Number(entry.doneCount || 0) > 0;
+      entry.settled = true;
+
+      if (anyDone) {
+        entry.penaltyAdded = 0;
+        entry.passUsed = false;
+        addLogToState(state, `午夜 12:00 自動結算（${prevDate}）：有完成任務，安全過關！✨`);
+      } else if (Number(state.passes || 0) > 0) {
+        state.passes = Math.max(0, Number(state.passes) - 1);
+        entry.passUsed = true;
+        entry.penaltyAdded = 0;
+        addLogToState(state, `午夜 12:00 自動結算（${prevDate}）：掛零，消耗 1 張免死金牌（剩 ${state.passes} 張）🏅`);
+      } else {
+        state.penalty = Number(state.penalty || 0) + 100;
+        entry.penaltyAdded = 100;
+        entry.passUsed = false;
+        addLogToState(state, `午夜 12:00 自動結算（${prevDate}）：掛零，累計懲罰紅包 +NT$ 100 💸`);
+      }
+
+      state.history[prevDate] = entry;
+      state.autoSettledDates[prevDate] = true;
+      return true;
+    }
+
+    function normalizeState(raw, options = {}) {
+      const allowCloudWrite = Boolean(options.allowCloudWrite);
       const today = getTodayStr();
       const currentWeek = getWeekKey();
       const merged = {
@@ -308,21 +371,32 @@
           read: raw?.todayStatus?.read || "none"
         },
         history: (raw?.history && typeof raw.history === "object") ? { ...raw.history } : {},
+        autoSettledDates: (raw?.autoSettledDates && typeof raw.autoSettledDates === "object") ? { ...raw.autoSettledDates } : {},
         customRewards: Array.isArray(raw?.customRewards) ? raw.customRewards : [],
         logs: Array.isArray(raw?.logs) ? raw.logs : []
       };
 
       syncTodayIntoHistory(merged);
 
-      if (merged.weekKey !== currentWeek) {
-        merged.weekKey = currentWeek;
-        merged.passes = 2;
-      }
+      let changedByRollover = false;
       if (merged.lastDate !== today) {
+        changedByRollover = settlePreviousDayAtMidnight(merged, merged.lastDate) || changedByRollover;
         merged.lastDate = today;
         merged.settledToday = false;
         merged.todayStatus = { exercise: "none", meditate: "none", read: "none" };
         syncTodayIntoHistory(merged);
+        changedByRollover = true;
+      }
+
+      if (merged.weekKey !== currentWeek) {
+        merged.weekKey = currentWeek;
+        merged.passes = 2;
+        addLogToState(merged, `新的一週（${currentWeek}）開始，免死金牌補滿 2 張 🏅`);
+        changedByRollover = true;
+      }
+
+      if (changedByRollover && allowCloudWrite && !isViewerMode && typeof cloudSaveFn === "function") {
+        cloudSaveFn(merged);
       }
       return merged;
     }
@@ -330,7 +404,7 @@
     function loadLocalBackup() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) appState = normalizeState(JSON.parse(raw));
+        if (raw) appState = normalizeState(JSON.parse(raw), { allowCloudWrite: false });
       } catch (e) {}
     }
 
@@ -341,14 +415,11 @@
     }
 
     function addLog(msg) {
-      const now = new Date();
-      const t = `${String(now.getMonth() + 1).padStart(2, "0")}/${String(now.getDate()).padStart(2, "0")} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-      appState.logs.unshift(`[${t}] ${msg}`);
-      if (appState.logs.length > 25) appState.logs.pop();
+      addLogToState(appState, msg);
     }
 
     function persistState() {
-      appState = normalizeState(appState);
+      appState = normalizeState(appState, { allowCloudWrite: false });
       saveLocalBackup();
       renderUI();
       if (!isViewerMode && typeof cloudSaveFn === "function") {
@@ -378,8 +449,14 @@
     function renderHabits() {
       try {
         const container = document.getElementById("habits-container");
+        const lockedBanner = document.getElementById("habits-locked-banner");
         if (!container) return;
         let doneCount = 0;
+        const locked = isHabitsLocked();
+
+        if (lockedBanner) {
+          lockedBanner.classList.toggle("hidden", isViewerMode || !appState.settledToday);
+        }
 
         container.innerHTML = HABITS_META.map(h => {
           const status = appState.todayStatus[h.id] || "none";
@@ -390,8 +467,19 @@
               ? `<span class="text-[11px] px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-bold">🛡️ 最低門檻 (免罰)</span>`
               : `<span class="text-[11px] px-2 py-0.5 rounded-md bg-slate-700 text-slate-300">尚未完成</span>`;
 
+          const controls = isViewerMode
+            ? ""
+            : locked
+              ? `<div class="text-[11px] text-slate-400 bg-slate-900/70 border border-slate-700/60 rounded-xl px-3 py-2 text-center">🔒 已結算鎖定，不可再調整</div>`
+              : `
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" data-action="timer" data-habit="${h.id}" class="py-2 rounded-xl bg-indigo-600/80 text-white text-xs font-semibold btn-press">⏱️ 開始計時</button>
+                <button type="button" data-action="mark" data-habit="${h.id}" data-status="full" class="py-2 rounded-xl ${status === 'full' ? 'bg-emerald-600 text-white' : 'bg-slate-700/90 text-emerald-300'} text-xs font-semibold btn-press">✅ 達標 +1點</button>
+                <button type="button" data-action="mark" data-habit="${h.id}" data-status="min" class="py-2 rounded-xl ${status === 'min' ? 'bg-amber-600 text-white' : 'bg-slate-700/90 text-amber-300'} text-xs font-semibold btn-press">🛡️ ${h.minNote}</button>
+              </div>`;
+
           return `
-            <div class="glass-card rounded-2xl p-4">
+            <div class="glass-card rounded-2xl p-4 ${locked && !isViewerMode ? 'opacity-85 border-amber-400/25' : ''}">
               <div class="flex items-start justify-between mb-3">
                 <div class="flex items-center gap-2.5">
                   <span class="text-2xl">${h.icon}</span>
@@ -402,12 +490,7 @@
                 </div>
                 ${badge}
               </div>
-              ${!isViewerMode ? `
-              <div class="grid grid-cols-3 gap-2">
-                <button type="button" data-action="timer" data-habit="${h.id}" class="py-2 rounded-xl bg-indigo-600/80 text-white text-xs font-semibold btn-press">⏱️ 開始計時</button>
-                <button type="button" data-action="mark" data-habit="${h.id}" data-status="full" class="py-2 rounded-xl ${status === 'full' ? 'bg-emerald-600 text-white' : 'bg-slate-700/90 text-emerald-300'} text-xs font-semibold btn-press">✅ 達標 +1點</button>
-                <button type="button" data-action="mark" data-habit="${h.id}" data-status="min" class="py-2 rounded-xl ${status === 'min' ? 'bg-amber-600 text-white' : 'bg-slate-700/90 text-amber-300'} text-xs font-semibold btn-press">🛡️ ${h.minNote}</button>
-              </div>` : ""}
+              ${controls}
             </div>
           `;
         }).join("");
@@ -558,7 +641,7 @@
     }
 
     function renderUI() {
-      document.getElementById("today-date").textContent = `日期：${getTodayStr()}｜每日 45 分鐘自律計畫`;
+      document.getElementById("today-date").textContent = `日期：${getTodayStr()}｜每日 45 分鐘自律計畫（00:00 自動結算）`;
       document.getElementById("stat-points").textContent = appState.points;
       document.getElementById("stat-fund").textContent = appState.points * 50;
       document.getElementById("stat-pass-count").textContent = appState.passes;
@@ -590,7 +673,21 @@
       }
 
       if (isViewerMode) document.getElementById("reward-form").classList.add("hidden");
-      document.getElementById("settled-badge").classList.toggle("hidden", !appState.settledToday);
+
+      const settledBadge = document.getElementById("settled-badge");
+      const settleBtn = document.getElementById("settle-btn");
+      settledBadge.classList.toggle("hidden", !appState.settledToday);
+      if (settleBtn) {
+        settleBtn.disabled = appState.settledToday;
+        settleBtn.textContent = appState.settledToday ? "🔒 今日已結算並鎖定" : "結算今日成果";
+        settleBtn.classList.toggle("opacity-60", appState.settledToday);
+        settleBtn.classList.toggle("cursor-not-allowed", appState.settledToday);
+      }
+
+      if (appState.settledToday) {
+        clearInterval(timerInterval);
+        document.getElementById("timer-panel").classList.add("hidden");
+      }
 
       renderHabits();
       renderCalendar();
@@ -602,10 +699,9 @@
         : `<li class="text-slate-500">尚無紀錄，完成第一項任務開始累積吧！</li>`;
     }
 
-    // 計時器
     let timerInterval = null, remainingSec = 0, activeHabitId = null, isPaused = false;
     function startHabitTimer(id) {
-      if (isViewerMode) return;
+      if (isHabitsLocked()) return alert("今日成果已結算，自律任務已鎖定，無法再調整！");
       const meta = HABITS_META.find(x => x.id === id);
       if (!meta) return;
       activeHabitId = id; remainingSec = meta.minutes * 60; isPaused = false;
@@ -622,7 +718,7 @@
           if (remainingSec <= 0) {
             clearInterval(timerInterval);
             document.getElementById("timer-panel").classList.add("hidden");
-            if (appState.todayStatus[activeHabitId] !== "full") markHabit(activeHabitId, "full");
+            if (!isHabitsLocked() && appState.todayStatus[activeHabitId] !== "full") markHabit(activeHabitId, "full");
             alert(`🎉 恭喜完成「${meta.title}」！已自動加上 1 點積分！`);
           }
         }
@@ -630,7 +726,7 @@
     }
 
     function markHabit(id, targetStatus) {
-      if (isViewerMode) return;
+      if (isHabitsLocked()) return alert("今日成果已結算，自律任務已鎖定，無法再調整！");
       const meta = HABITS_META.find(x => x.id === id);
       if (!meta) return;
       const prev = appState.todayStatus[id] || "none";
@@ -651,7 +747,6 @@
       persistState();
     }
 
-    // 事件綁定
     document.getElementById("role-toggle-btn").addEventListener("click", () => {
       if (isPartnerUrlLocked) return;
       isViewerMode = !isViewerMode;
@@ -661,7 +756,7 @@
 
     document.getElementById("habits-container").addEventListener("click", (e) => {
       const btn = e.target.closest("button[data-action]");
-      if (!btn || isViewerMode) return;
+      if (!btn || isHabitsLocked()) return;
       const habitId = btn.dataset.habit;
       if (btn.dataset.action === "timer") startHabitTimer(habitId);
       if (btn.dataset.action === "mark") markHabit(habitId, btn.dataset.status);
@@ -674,7 +769,7 @@
     document.getElementById("timer-finish-btn").addEventListener("click", () => {
       clearInterval(timerInterval);
       document.getElementById("timer-panel").classList.add("hidden");
-      if (activeHabitId && appState.todayStatus[activeHabitId] !== "full") markHabit(activeHabitId, "full");
+      if (!isHabitsLocked() && activeHabitId && appState.todayStatus[activeHabitId] !== "full") markHabit(activeHabitId, "full");
     });
     document.getElementById("timer-cancel-btn").addEventListener("click", () => {
       clearInterval(timerInterval);
@@ -801,6 +896,16 @@
       }
     });
 
+    // 頁面開著跨過午夜 00:00 時，每 30 秒檢查一次日期變更並自動結算
+    setInterval(() => {
+      const nextState = normalizeState(appState, { allowCloudWrite: hasCloudSynced });
+      if (nextState.lastDate !== appState.lastDate || nextState.weekKey !== appState.weekKey) {
+        appState = nextState;
+        saveLocalBackup();
+        renderUI();
+      }
+    }, 30000);
+
     loadLocalBackup();
     renderEmojiPicker();
     renderUI();
@@ -843,7 +948,7 @@
 
         const data = snapshot.val();
         if (data) {
-          appState = normalizeState(data);
+          appState = normalizeState(data, { allowCloudWrite: true });
           saveLocalBackup();
         } else if (!isViewerMode) {
           set(stateRef, appState);
