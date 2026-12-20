@@ -15,15 +15,27 @@
       background-color: #0f172a;
       color: #f8fafc;
       -webkit-tap-highlight-color: transparent;
-      padding-bottom: 40px;
+      padding-bottom: 48px;
     }
     .glass-card {
-      background: rgba(30, 41, 59, 0.85);
+      background: rgba(30, 41, 59, 0.88);
       backdrop-filter: blur(12px);
-      border: 1px solid rgba(148, 163, 184, 0.15);
+      border: 1px solid rgba(148, 163, 184, 0.16);
     }
     .btn-press:active { transform: scale(0.97); }
   </style>
+  <script>
+    window.__fatalErrors = [];
+    window.addEventListener("error", (e) => {
+      const msg = `${e.message || "Script error"} (${e.lineno || 0})`;
+      window.__fatalErrors.push(msg);
+      const box = document.getElementById("debug-box");
+      if (box) {
+        box.textContent = "診斷訊息：" + window.__fatalErrors.join(" | ");
+        box.classList.remove("hidden");
+      }
+    });
+  </script>
 </head>
 <body class="min-h-screen px-4 pt-6 max-w-md mx-auto select-none">
 
@@ -37,13 +49,13 @@
       </div>
       <p id="today-date" class="text-xs text-slate-400 mt-0.5"></p>
     </div>
-    <button id="role-toggle-btn" onclick="toggleRoleMode()"
+    <button id="role-toggle-btn" type="button"
       class="text-xs font-medium px-3 py-1.5 rounded-xl bg-indigo-600/30 text-indigo-200 border border-indigo-500/40 btn-press">
       ✍️ 本人模式
     </button>
   </header>
 
-  <div id="debug-box" class="hidden mb-4 p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs text-rose-200 break-all"></div>
+  <div id="debug-box" class="hidden mb-4 p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs text-rose-200 break-words"></div>
 
   <div id="viewer-banner" class="hidden mb-4 p-3 rounded-xl bg-sky-500/15 border border-sky-500/30 text-xs text-sky-200">
     👀 目前為<b>伴侶旁觀模式</b>（唯讀同步，無法誤按修改）
@@ -65,7 +77,7 @@
     <div class="glass-card rounded-2xl p-3 text-center">
       <div class="text-[11px] text-slate-400">累積懲罰紅包</div>
       <div class="text-lg font-extrabold text-rose-400 mt-0.5">$<span id="stat-penalty">0</span></div>
-      <button onclick="clearPenalty()" class="owner-only text-[10px] text-rose-300 underline mt-0.5">已發放歸零</button>
+      <button id="clear-penalty-btn" type="button" class="owner-only text-[10px] text-rose-300 underline mt-0.5">已發放歸零</button>
     </div>
   </section>
 
@@ -78,9 +90,9 @@
       <div id="timer-display" class="text-3xl font-mono font-extrabold text-indigo-300 tracking-wider">15:00</div>
     </div>
     <div class="flex gap-2 mt-3">
-      <button id="timer-pause-btn" onclick="togglePauseTimer()" class="flex-1 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold btn-press">暫停</button>
-      <button onclick="finishTimerEarly()" class="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold btn-press">提早完成 (+1點)</button>
-      <button onclick="cancelTimer()" class="px-3 py-2 rounded-xl bg-slate-700 text-slate-300 text-xs btn-press">取消</button>
+      <button id="timer-pause-btn" type="button" class="flex-1 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold btn-press">暫停</button>
+      <button id="timer-finish-btn" type="button" class="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold btn-press">提早完成 (+1點)</button>
+      <button id="timer-cancel-btn" type="button" class="px-3 py-2 rounded-xl bg-slate-700 text-slate-300 text-xs btn-press">取消</button>
     </div>
   </section>
 
@@ -100,20 +112,19 @@
     <p class="text-xs text-slate-400 leading-relaxed mb-3">
       若今日三項全數掛零（連 2 分鐘門檻都沒做），需消耗 1 張免死金牌或累積 <b class="text-rose-400">NT$ 100</b> 紅包給伴侶。
     </p>
-    <button id="settle-btn" onclick="settleToday()"
+    <button id="settle-btn" type="button"
       class="owner-only w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-bold shadow-lg btn-press">
       結算今日成果
     </button>
   </section>
 
-  <!-- 每日完成行事曆 -->
   <section class="glass-card rounded-2xl p-4 mb-6">
     <div class="flex items-center justify-between mb-3">
       <h3 class="text-sm font-bold text-white">📅 每日完成行事曆</h3>
       <div class="flex items-center gap-1.5">
-        <button onclick="shiftCalendarMonth(-1)" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs text-slate-200 btn-press">‹</button>
-        <span id="calendar-month-label" class="text-xs font-semibold text-slate-200 min-w-[78px] text-center"></span>
-        <button onclick="shiftCalendarMonth(1)" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs text-slate-200 btn-press">›</button>
+        <button id="cal-prev-btn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs text-slate-200 btn-press">‹</button>
+        <span id="calendar-month-label" class="text-xs font-semibold text-slate-200 min-w-[84px] text-center"></span>
+        <button id="cal-next-btn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs text-slate-200 btn-press">›</button>
       </div>
     </div>
 
@@ -135,5 +146,270 @@
   <section class="glass-card rounded-2xl p-4 mb-6">
     <div class="flex items-center justify-between mb-3">
       <h3 class="text-sm font-bold text-white">🎁 快樂小金庫兌換區</h3>
-      <button id="toggle-reward-form-btn" onclick="toggleRewardForm()"
-        class="owner-only
+      <button id="toggle-reward-form-btn" type="button"
+        class="owner-only text-xs px-2.5 py-1 rounded-lg bg-indigo-500/20 text-indigo-200 border border-indigo-400/40 btn-press">
+        + 新增獎勵
+      </button>
+    </div>
+
+    <div id="reward-form" class="hidden mb-3 p-3 rounded-xl bg-slate-900/80 border border-indigo-500/30 space-y-2.5">
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] text-slate-400">點選圖示（已選：<b id="selected-reward-icon-label" class="text-white">🎁</b>）</span>
+          <span class="text-[10px] text-slate-500">50 款預設</span>
+        </div>
+        <div id="emoji-picker-grid"
+          class="grid grid-cols-10 gap-1 p-2 rounded-lg bg-slate-800/90 border border-slate-700 max-h-36 overflow-y-auto"></div>
+      </div>
+
+      <input id="reward-name" type="text" placeholder="獎勵名稱（如：買新書）"
+        class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-400" />
+      <div class="grid grid-cols-3 gap-2">
+        <input id="reward-cost" type="number" min="1" max="9999" value="10" placeholder="所需點數"
+          class="col-span-1 px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-400" />
+        <input id="reward-note" type="text" placeholder="備註說明（選填）"
+          class="col-span-2 px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-400" />
+      </div>
+      <div class="flex gap-2">
+        <button id="save-reward-btn" type="button"
+          class="flex-1 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold btn-press">
+          儲存到兌換區
+        </button>
+        <button id="cancel-reward-btn" type="button"
+          class="px-3 py-2 rounded-lg bg-slate-700 text-slate-300 text-xs btn-press">
+          取消
+        </button>
+      </div>
+    </div>
+
+    <div id="rewards-container" class="space-y-2.5"></div>
+  </section>
+
+  <section class="glass-card rounded-2xl p-4">
+    <div class="flex items-center justify-between mb-2">
+      <h3 class="text-sm font-bold text-white">📜 雲端同步紀錄</h3>
+      <button id="reset-passes-btn" type="button" class="owner-only text-[11px] text-slate-400 underline">手動重置本週金牌</button>
+    </div>
+    <ul id="logs-list" class="space-y-1.5 text-xs text-slate-300 max-h-40 overflow-y-auto">
+      <li class="text-slate-500">等待同步資料...</li>
+    </ul>
+  </section>
+
+  <script>
+    const STORAGE_KEY = "habit_tracker_backup_v1";
+    const HABITS_META = [
+      { id: "exercise", title: "晨間運動", subtitle: "建議 07:15｜喚醒身體核心伸展", minutes: 15, minNote: "2分鐘伸展", icon: "🏃‍♂️" },
+      { id: "meditate", title: "正念冥想", subtitle: "建議 12:45｜午休或下班前大腦重開機", minutes: 10, minNote: "3次深呼吸", icon: "🧘‍♂️" },
+      { id: "read", title: "睡前閱讀", subtitle: "建議 22:00｜放下手機沉浸書本", minutes: 20, minNote: "閱讀 1 頁", icon: "📖" }
+    ];
+
+    const PRESET_EMOJIS = [
+      "🎁", "🎟️", "💰", "💎", "🏆", "🏅", "👑", "🎉", "🥳", "✨",
+      "☕", "🧋", "🍰", "🍕", "🍔", "🍣", "🍜", "🍦", "🍫", "🍷",
+      "🎮", "🕹️", "🎧", "🎬", "📺", "📚", "📖", "✈️", "🏖️", "⛺",
+      "🛍️", "👟", "👗", "⌚", "📱", "💻", "📷", "🎨", "🎸", "🏃",
+      "🧘", "🛁", "🛌", "💤", "🌿", "🐶", "🐱", "💖", "🔥", "🌟"
+    ];
+
+    const DEFAULT_REWARDS = [
+      { id: "default-me-time", icon: "🎟️", name: "2小時專屬 Me Time 放風券", cost: 15, note: "週末完全不被打擾的自由時間", actionLabel: "兌換", badgeClass: "bg-amber-500/20 text-amber-300 border-amber-500/40", isDefault: true },
+      { id: "default-fund", icon: "💰", name: "NT$ 250 快樂基金", cost: 5, note: "買書、遊戲或喜歡的東西", actionLabel: "提領", badgeClass: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40", isDefault: true }
+    ];
+
+    function getTodayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+    function getWeekKey() {
+      const d = new Date();
+      const firstDay = new Date(d.getFullYear(), 0, 1);
+      const pastDays = Math.floor((d - firstDay) / 86400000);
+      return `${d.getFullYear()}-W${Math.ceil((pastDays + firstDay.getDay() + 1) / 7)}`;
+    }
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const isPartnerUrlLocked = urlParams.get("view") === "partner";
+    let isViewerMode = isPartnerUrlLocked ? true : (localStorage.getItem("habit_viewer_mode") === "true");
+
+    let cloudSaveFn = null;
+    let hasCloudSynced = false;
+    let selectedRewardIcon = "🎁";
+    let selectedCalendarDate = getTodayStr();
+    let calendarViewYear = new Date().getFullYear();
+    let calendarViewMonth = new Date().getMonth();
+
+    let appState = {
+      points: 0, penalty: 0, passes: 2,
+      weekKey: getWeekKey(), lastDate: getTodayStr(),
+      settledToday: false,
+      todayStatus: { exercise: "none", meditate: "none", read: "none" },
+      history: {},
+      customRewards: [],
+      logs: []
+    };
+
+    function showDebug(msg) {
+      const box = document.getElementById("debug-box");
+      if (!box) return;
+      box.textContent = "診斷訊息：" + msg;
+      box.classList.remove("hidden");
+    }
+    function clearDebug() {
+      if (window.__fatalErrors && window.__fatalErrors.length) return;
+      const box = document.getElementById("debug-box");
+      if (!box) return;
+      box.textContent = "";
+      box.classList.add("hidden");
+    }
+
+    function syncTodayIntoHistory(state) {
+      const dateKey = state.lastDate || getTodayStr();
+      state.history = (state.history && typeof state.history === "object") ? state.history : {};
+      const prevEntry = state.history[dateKey] || {};
+      const status = {
+        exercise: state.todayStatus?.exercise ?? "none",
+        meditate: state.todayStatus?.meditate ?? "none",
+        read: state.todayStatus?.read ?? "none"
+      };
+      const fullCount = Object.values(status).filter(v => v === "full").length;
+      const doneCount = Object.values(status).filter(v => v === "full" || v === "min").length;
+
+      state.history[dateKey] = {
+        ...prevEntry,
+        status,
+        fullCount,
+        doneCount,
+        settled: Boolean(state.settledToday),
+        penaltyAdded: Number(prevEntry.penaltyAdded ?? 0),
+        passUsed: Boolean(prevEntry.passUsed ?? false)
+      };
+    }
+
+    function normalizeState(raw) {
+      const today = getTodayStr();
+      const currentWeek = getWeekKey();
+      const merged = {
+        points: Number(raw?.points ?? 0) || 0,
+        penalty: Number(raw?.penalty ?? 0) || 0,
+        passes: Number.isFinite(Number(raw?.passes)) ? Number(raw.passes) : 2,
+        weekKey: raw?.weekKey || currentWeek,
+        lastDate: raw?.lastDate || today,
+        settledToday: Boolean(raw?.settledToday ?? false),
+        todayStatus: {
+          exercise: raw?.todayStatus?.exercise || "none",
+          meditate: raw?.todayStatus?.meditate || "none",
+          read: raw?.todayStatus?.read || "none"
+        },
+        history: (raw?.history && typeof raw.history === "object") ? { ...raw.history } : {},
+        customRewards: Array.isArray(raw?.customRewards) ? raw.customRewards : [],
+        logs: Array.isArray(raw?.logs) ? raw.logs : []
+      };
+
+      syncTodayIntoHistory(merged);
+
+      if (merged.weekKey !== currentWeek) {
+        merged.weekKey = currentWeek;
+        merged.passes = 2;
+      }
+      if (merged.lastDate !== today) {
+        merged.lastDate = today;
+        merged.settledToday = false;
+        merged.todayStatus = { exercise: "none", meditate: "none", read: "none" };
+        syncTodayIntoHistory(merged);
+      }
+      return merged;
+    }
+
+    function loadLocalBackup() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) appState = normalizeState(JSON.parse(raw));
+      } catch (e) {}
+    }
+
+    function saveLocalBackup() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {}
+    }
+
+    function addLog(msg) {
+      const now = new Date();
+      const t = `${String(now.getMonth() + 1).padStart(2, "0")}/${String(now.getDate()).padStart(2, "0")} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      appState.logs.unshift(`[${t}] ${msg}`);
+      if (appState.logs.length > 25) appState.logs.pop();
+    }
+
+    function persistState() {
+      appState = normalizeState(appState);
+      saveLocalBackup();
+      renderUI();
+      if (!isViewerMode && typeof cloudSaveFn === "function") {
+        cloudSaveFn(appState);
+      }
+    }
+
+    function renderEmojiPicker() {
+      try {
+        const grid = document.getElementById("emoji-picker-grid");
+        const label = document.getElementById("selected-reward-icon-label");
+        if (!grid || !label) return;
+        label.textContent = selectedRewardIcon;
+        grid.innerHTML = PRESET_EMOJIS.map((emoji, idx) => {
+          const active = emoji === selectedRewardIcon;
+          return `<button type="button" data-emoji-idx="${idx}" class="h-7 rounded flex items-center justify-center text-base transition btn-press ${active ? 'bg-indigo-600 ring-2 ring-indigo-300' : 'hover:bg-slate-700/80'}">${emoji}</button>`;
+        }).join("");
+      } catch (e) {}
+    }
+
+    function formatStatusLabel(status) {
+      if (status === "full") return "✅ 完整達標";
+      if (status === "min") return "🛡️ 最低門檻";
+      return "— 未完成";
+    }
+
+    function renderHabits() {
+      try {
+        const container = document.getElementById("habits-container");
+        if (!container) return;
+        let doneCount = 0;
+
+        container.innerHTML = HABITS_META.map(h => {
+          const status = appState.todayStatus[h.id] || "none";
+          if (status !== "none") doneCount++;
+          const badge = status === "full"
+            ? `<span class="text-[11px] px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-bold">✅ 完整達標 (+1點)</span>`
+            : status === "min"
+              ? `<span class="text-[11px] px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-bold">🛡️ 最低門檻 (免罰)</span>`
+              : `<span class="text-[11px] px-2 py-0.5 rounded-md bg-slate-700 text-slate-300">尚未完成</span>`;
+
+          return `
+            <div class="glass-card rounded-2xl p-4">
+              <div class="flex items-start justify-between mb-3">
+                <div class="flex items-center gap-2.5">
+                  <span class="text-2xl">${h.icon}</span>
+                  <div>
+                    <div class="text-sm font-bold text-white">${h.title}（${h.minutes} 分鐘）</div>
+                    <div class="text-[11px] text-slate-400">${h.subtitle}</div>
+                  </div>
+                </div>
+                ${badge}
+              </div>
+              ${!isViewerMode ? `
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" data-action="timer" data-habit="${h.id}" class="py-2 rounded-xl bg-indigo-600/80 text-white text-xs font-semibold btn-press">⏱️ 開始計時</button>
+                <button type="button" data-action="mark" data-habit="${h.id}" data-status="full" class="py-2 rounded-xl ${status === 'full' ? 'bg-emerald-600 text-white' : 'bg-slate-700/90 text-emerald-300'} text-xs font-semibold btn-press">✅ 達標 +1點</button>
+                <button type="button" data-action="mark" data-habit="${h.id}" data-status="min" class="py-2 rounded-xl ${status === 'min' ? 'bg-amber-600 text-white' : 'bg-slate-700/90 text-amber-300'} text-xs font-semibold btn-press">🛡️ ${h.minNote}</button>
+              </div>` : ""}
+            </div>
+          `;
+        }).join("");
+
+        document.getElementById("daily-progress-text").textContent
